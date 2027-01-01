@@ -45,6 +45,8 @@ code runs on vehicle computers with older compilers and Python than this PC.
   No AI attribution.
 
 ## Notes and sessions
+- When I point you to the agent-workflow repo, first run its `shared/scripts/check_setup.py`. Repair what it finds with that
+  repo's `SETUP.md`, then do the task.
 - Read `<ws>/src/md_files/WORKSPACE.md` to find packages and `PACKAGES.md` before build or version-dependent work.
   Before reading a team repo in depth, fetch it and check which branch is newest.
 - Open work lives in `<ws>/src/md_files/actions/<PART>.md`. Update the task's item when a decision is made, a commit

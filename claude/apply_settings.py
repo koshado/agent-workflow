@@ -51,6 +51,13 @@ def plugin_dirs(live, ours, guard):
     return ":".join([d for d in dict.fromkeys(dirs) if Path(d).name != Path(guard).name] + [guard])
 
 
+def wanted(live, ours, guard):
+    """The settings an account should have: the live ones with ours merged in and the usage guard's path set."""
+    new = merge(drop_retired(live, ours), ours)
+    new["env"][PLUGINS] = plugin_dirs(live, ours, guard)
+    return new
+
+
 def guard_folder(home):
     """The usage guard in the checkout that ~/.claude/CLAUDE.md links to, or else in this one."""
     link = home / ".claude" / "CLAUDE.md"
@@ -73,8 +80,7 @@ def apply(home, ours):
         except ValueError as error:
             report.append(f"{name}: NOT updated, settings.json is not valid JSON: {error}")
             continue
-        new = merge(drop_retired(live, ours), ours)
-        new["env"][PLUGINS] = plugin_dirs(live, ours, guard)
+        new = wanted(live, ours, guard)
         if new == live:
             report.append(f"{name}: up to date")
             continue

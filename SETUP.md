@@ -1,7 +1,11 @@
 # Setup
 
-For the agent that sets up a machine: find the case below and run its steps in order. The README explains what each part
-does.
+**First, check.** This changes nothing and shows whether this PC or cloud session is set up, and which case repairs it:
+```
+python3 <repo>/shared/scripts/check_setup.py
+```
+If it says "Set up correctly", tell the user in one line and go on with their task. Otherwise show them the FIX lines and
+do the cases those lines name, step by step. The README explains what each part does.
 
 | The user wants | Do |
 |---|---|
@@ -74,12 +78,13 @@ already, and keep the hooks that exist:
 }
 ```
 
-**7. Check.** The first command should print no link of ours, because it lists broken ones. The second should show no FAIL.
+**7. Check.** The first command should show no FIX, except that the usage guard starts with the next session. The second
+should show no FAIL.
 ```
-find ~/.claude ~/.claude-2 ~/.gemini -maxdepth 4 -xtype l
+python3 <repo>/shared/scripts/check_setup.py
 python3 <repo>/shared/scripts/gate.py <repo>
 ```
-Then ask the user to restart open sessions and to look at `/context` in a new one: it lists `~/.claude/CLAUDE.md`.
+Then ask the user to restart open sessions.
 
 ## B. Move from an older checkout
 If the user's notes hold a list for this move, its order and its extra steps win.
@@ -148,6 +153,9 @@ Once per Claude account, in a cloud session of that account:
 1. Save `claude/cloud/setup.sh`, unchanged, as the setup script of the user's cloud environment. With the environment tools
    (`get_environment`, `update_environment`) you propose it and the user approves. Without them, the user pastes it into the
    environment's settings, under Setup script.
-2. Check in a new session: `/context` lists `~/.claude/CLAUDE.md` and its two imports.
+2. Start a new session and run the check at the top of this file there.
+
+A session that was started before the script was saved never gets it: it runs without these rules and without the usage
+guard. Push its work and carry on in a new session.
 
 `agy` isn't available there, so the Gemini option works only on a PC.

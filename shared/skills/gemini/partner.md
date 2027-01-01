@@ -49,4 +49,9 @@ is missing. For all projects together, use at least 2 projects.
 Read every `partner` and `escaped` line and the logs behind them. Claude and Gemini each write a conclusion without seeing the other's.
 Show both, then one table that compares the two orders: rounds, tests passed the first time, findings that held and that were wrong, and
 bugs found later. Name the better order, overall and for each kind of work, and say how sure it is. Write "no difference seen" where the
-numbers are close. So few tasks show a direction, not proof. This mode stays as it is until the user changes it.
+numbers are close. So few tasks show a direction, not proof.
+
+## Normal work, after the conclusion
+Work fast: use the better order and stop after three steps. One codes, the other reviews, the coder fixes what holds and rejects the
+rest with proof. Then the coder runs the tests, merges and goes on to the next task. Skip the reviewer's final check, the repeated
+rounds and the last entries. The `review_log.md` line stays, with 1 round.

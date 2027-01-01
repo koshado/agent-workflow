@@ -15,6 +15,7 @@ from gemini import REPO, Failed, agy, call, signed_in
 PAGE = REPO / "shared/skills/gemini/partner.md"
 TURN_LIMIT_S = 1800
 MAX_ROUNDS = 4
+NOT_DONE = "coder, not done"
 VERDICTS = ("I agree", "I do not agree yet")
 MODELS = {"claude": "opus", "gemini": "gemini-4-neon-medium"}
 
@@ -24,6 +25,10 @@ def git(folder, *args):
     if done.returncode:
         raise Failed("git %s failed: %s" % (args[0], done.stderr.strip()[-300:]))
     return done.stdout.strip()
+
+
+def last_line(text):
+    return text.splitlines()[-1].strip(" *.`")
 
 
 def other(name):
@@ -104,39 +109,79 @@ class Set:
         print("round %d, %s, %s: done" % (number, name, role), flush=True)
         return text
 
+    def say(self, words):
+        """Add the user's own words as a turn. The coder goes next."""
+        self.state["turns"].append({"round": 1 + sum(t["role"] == "user" for t in self.state["turns"]), "name": "user", "role": "user", "text": words})
+        self.save()
+
+    def stop(self, text):
+        """Keep an unfinished coder's answer in the log, so that the user's words make sense there."""
+        self.state["turns"].append({"round": 1, "name": self.state["first"], "role": NOT_DONE, "text": text})
+        self.save()
+        raise Failed("The coder is not done. Its answer was:\n%s\nRun `go %s`, with `--say` to answer it." % (text[-1500:], self.work))
+
+    def finished(self):
+        """The turns without unfinished ones at the end, which decide who goes next."""
+        turns = list(self.state["turns"])
+        while turns and turns[-1]["role"] == NOT_DONE:
+            turns.pop()
+        return turns
+
+    def has_work(self):
+        """Whether the coder's clone holds the last accepted commit."""
+        known = self.state.get("commit")
+        return not known or not call("git", "-C", str(self.work / self.state["first"]), "merge-base", "--is-ancestor", known, "HEAD").returncode
+
+    def return_to_work(self):
+        """Go back to the accepted commit if a stopped finish left the clone without it."""
+        if not self.has_work():
+            git(self.work / self.state["first"], "checkout", "-q", "--detach", self.state["commit"])
+
     def code(self):
         clone = self.work / self.state["first"]
-        first = not self.state["turns"]
+        self.return_to_work()
+        first = not any(t["role"] == "coder" for t in self.state["turns"])
         text = self.add("coder", "Take your turn as the coder.")
+        if last_line(text).lower() != "done":
+            self.state["turns"].pop()
+            self.stop(text)
         if git(clone, "status", "--porcelain", "--untracked-files=no") or first and not git(clone, "log", "-1", "origin/%s..HEAD" % self.state["base"]):
             self.state["turns"].pop()
             self.save()
             raise Failed("The coder left changes uncommitted or committed nothing. Its answer was:\n" + text[-600:])
+        if not self.has_work():
+            self.state["turns"].pop()
+            self.save()
+            raise Failed("The coder's commit does not contain its earlier work, %s. Run `go %s` to try again." % (self.state["commit"], self.work))
+        self.state["commit"] = git(clone, "rev-parse", "HEAD")
+        self.save()
 
     def review(self):
         clone = self.work / other(self.state["first"])
         git(clone, "fetch", "-q", str(self.work / self.state["first"]), "HEAD")
         git(clone, "checkout", "-q", "-f", "--detach", "FETCH_HEAD")
         text = self.add("reviewer", "The coder's last commit is checked out. Take your turn as the reviewer.")
-        if text.splitlines()[-1].strip(" *.`") not in VERDICTS:
+        if last_line(text) not in VERDICTS:
             self.state["turns"].pop()
             self.save()
             raise Failed("The review did not end with a verdict. It ended with: " + text[-200:])
 
     def agreed(self):
-        turns = self.state["turns"]
-        return bool(turns) and turns[-1]["role"] == "reviewer" and turns[-1]["text"].splitlines()[-1].strip(" *.`") == VERDICTS[0]
+        turns = self.finished()
+        return bool(turns) and turns[-1]["role"] == "reviewer" and last_line(turns[-1]["text"]) == VERDICTS[0]
 
     def go(self):
         """Run turns until both agree, or in fast mode until the coder has answered the review. Then merge."""
         s = self.state
         while not self.agreed():
-            turns = s["turns"]
-            if not turns or turns[-1]["role"] == "reviewer":
-                if len(turns) >= 2 * MAX_ROUNDS:
-                    raise Failed("No agreement after %d rounds. The user decides. Read %s/log.md" % (MAX_ROUNDS, self.work))
+            turns = self.finished()
+            roles = [t["role"] for t in turns]
+            if not turns or roles[-1] != "coder":
+                since = roles[::-1].index("user") if "user" in roles else len(roles)
+                if roles[len(roles) - since:].count("reviewer") >= MAX_ROUNDS:
+                    raise Failed("No agreement after %d rounds. Read %s/log.md, then `go` with `--say` and the user's decision." % (MAX_ROUNDS, self.work))
                 self.code()
-            elif s["fast"] and len(turns) == 3:
+            elif s["fast"] and "reviewer" in roles:
                 break
             else:
                 self.review()
@@ -145,20 +190,29 @@ class Set:
     def merge(self):
         s = self.state
         clone = self.work / s["first"]
-        commit = git(clone, "rev-parse", "HEAD")
+        self.return_to_work()
+        commit = s.setdefault("commit", git(clone, "rev-parse", "HEAD"))
         rounds = sum(t["role"] == "reviewer" for t in s["turns"])
         log = "partner_log/%s-%s.md" % (date.today(), self.work.name)
-        (clone / "partner_log").mkdir(exist_ok=True)
-        (clone / log).write_text(self.log(), encoding="utf-8")
+        keep = not s["fast"] and not call("git", "-C", str(clone), "cat-file", "-e", "origin/%s:partner_log" % s["base"]).returncode
+        if keep:
+            (clone / "partner_log").mkdir(exist_ok=True)
+            (clone / log).write_text(self.log(), encoding="utf-8")
         numbers = "coder: %s | %s | rounds: %d | minutes: %d | claude: $%.2f" % (
             s["first"].title(), "fast" if s["fast"] else "trial", rounds, round(s["seconds"] / 60), s["claude_usd"])
-        _, text = self.turn("coder", "The turns are over. Finish as the page says, into `%s`. Commit %s as it is. The numbers for the line: `%s`."
-                            % (s["base"], log, numbers))
+        rule = "Commit %s as it is." % log if keep else "Don't commit the log of the turns."
+        _, text = self.turn("coder", "The turns are over. Finish as the page says, into `%s`. %s The numbers for the line: `%s`."
+                            % (s["base"], rule, numbers))
+        if last_line(text).lower() != "done":
+            self.stop(text)
         git(clone, "fetch", "-q", "origin", s["base"])
-        for what, check in (("The work", ("merge-base", "--is-ancestor", commit, "FETCH_HEAD")), (log, ("cat-file", "-e", "FETCH_HEAD:" + log))):
+        checks = [("The work", ("merge-base", "--is-ancestor", commit, "FETCH_HEAD"))]
+        if keep:
+            checks.append((log, ("cat-file", "-e", "FETCH_HEAD:" + log)))
+        for what, check in checks:
             if call("git", "-C", str(clone), *check).returncode:
                 raise Failed("%s is not on %s. The coder said:\n%s" % (what, s["base"], text[-800:]))
-        print("Merged into %s. %s\n\n%s\n\nLog: %s" % (s["base"], numbers, text, log))
+        print("Merged into %s. %s\n\n%s\n\nLog: %s" % (s["base"], numbers, text, log if keep else self.work / "log.md"))
 
 
 def start(args):
@@ -200,10 +254,20 @@ def main():
     new.add_argument("--existing", help="commit range on the base that only needs a review, such as a1b2..c3d4")
     new.add_argument("--claude-model", default=MODELS["claude"])
     new.add_argument("--gemini-model", default=MODELS["gemini"])
-    parts.add_parser("go", help="continue a set that stopped").add_argument("work")
+    more = parts.add_parser("go", help="continue a set that stopped")
+    more.add_argument("work")
+    more.add_argument("--say", help="the user's answer or decision, in their own words")
     args = parser.parse_args()
     try:
-        start(args) if args.part == "start" else Set(args.work).go()
+        if args.part == "start":
+            start(args)
+            return
+        one = Set(args.work)
+        if args.say is not None:
+            if not args.say.strip():
+                raise Failed("`--say` needs the user's words.")
+            one.say(args.say)
+        one.go()
     except Failed as reason:
         sys.exit(str(reason))
 

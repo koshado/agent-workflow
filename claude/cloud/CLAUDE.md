@@ -13,8 +13,7 @@ You run in a temporary cloud container. Where these rules differ from the ones a
   `62848437+koshado@users.noreply.github.com`. In another repo, use the name and email of its earlier commits. Don't
   amend when a hook calls commits unverified.
 - **Not here:** vehicles, GPU, the workspace's own build tools and gate, recordings, datasets. Run the tests that work here,
-  and list the rest under "Not checked" with the PC commands. For a repo shared
-  with the team, the review log line goes to `/home/user/md_files/review_log.md`.
+  and list the rest under "Not checked" with the PC commands.
 - **Questions:** use the question tool if there is one, at most 3 at a time, short options, your pick first. Keep replies to
   one phone screen, without wide tables. Pictures must be readable on a phone.
 - **Waiting:** the container pauses after a few idle minutes, so no job survives a wait. Push before you end a turn.

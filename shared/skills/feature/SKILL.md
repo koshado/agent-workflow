@@ -70,9 +70,9 @@ otherwise use a branch or worktree as in section 1.
 - Check each BLOCKER and MAJOR in the code. Fix those that hold, everywhere the same mistake appears, and run the checks
   again. Drop the others with one line why. If the fix changed product logic, send the same reviewer the fix diff with
   `SendMessage`; don't start a third round.
-- Add one line to `review_log.md` in the changed repo's root and commit it with the work (create the file if needed):
-  `date | repo | tiny, normal or cross-repo | lines | findings that held`. For a repo shared with the team, use
-  `<agent-md>/review_log.md` instead, which isn't in git.
+- Add one line to `<ws>/src/md_files/review_log.md`, in the private notes repo, and push it:
+  `date | repo | tiny, normal or cross-repo | lines | findings that held`. Never put a log in
+  the changed repo. Without the notes repo, give the line in your report.
   A tiny fix has `not reviewed` as its findings. When a bug turns up after merge, add
   `date | repo | escaped: <bug> | <what missed it>`. When the user corrects or redoes your work, add
   `date | repo | friction: <what>`.

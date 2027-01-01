@@ -1,12 +1,17 @@
 ---
 name: gemini
 description: >
-  Let Gemini (the Antigravity CLI, `agy`) review or write code inside a Claude
-  session. Use only when the user asks for it in the task, such as "Gemini
-  reviews", "Gemini codes" or "use AGY". Never start it on your own.
+  Work with Gemini (the Antigravity CLI, `agy`): as equal partners that code and
+  review for each other, or as a helper for one step. Use only when the user
+  asks for it, such as "partner mode", "Claude and Gemini together", "Gemini
+  reviews", "Gemini codes", "use AGY", or "enough logs" for the conclusion.
+  Never start it on your own.
 ---
 
-# Gemini as reviewer or coder
+# Gemini as partner, reviewer or coder
+
+**Partner mode** ("partner mode", "Claude and Gemini together", "enough logs"): do "Get ready" below, then follow `partner.md` next
+to this file instead of the rest of this page. The rest is for "Gemini reviews" and "Gemini codes", where Gemini helps with one step.
 
 Follow the `feature` skill. Only the step named below changes, and only for this task. You stay in charge: you branch, run
 the gate, commit, merge and push. Gemini reads and edits files, nothing else.

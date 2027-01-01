@@ -40,7 +40,7 @@ def call(*args, **options):
     options.setdefault("stdin", subprocess.DEVNULL)
     options.setdefault("timeout", 300)
     try:
-        return subprocess.run(list(args), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", **options)
+        return subprocess.run(list(args), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", errors="surrogateescape", **options)
     except subprocess.TimeoutExpired:
         raise Failed("%s did not stop within %d seconds." % (args[0], options["timeout"]))
 
@@ -135,9 +135,11 @@ def run(folder, kind, allow, model, conversation):
     if conversation:
         args += ["--conversation", conversation]
     before = tracked_state()
+    if kind == "review" and not before[0]:
+        raise Failed("Start a review inside a git repo that has a commit.")
     done = call(*(args + ["-p", prompt]), timeout=RUN_LIMIT_S + 60)
     number = len(list(folder.glob("answer-*.json"))) + 1
-    (folder / ("answer-%d.json" % number)).write_text(done.stdout, encoding="utf-8")
+    (folder / ("answer-%d.json" % number)).write_text(done.stdout, encoding="utf-8", errors="surrogateescape")
     if kind == "review" and tracked_state() != before:
         raise Failed("The review changed files in this repo. Look at `git status` and `git log` before you go on.")
     try:

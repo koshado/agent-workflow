@@ -63,7 +63,7 @@ def check_pc(home):
         links.update({"config/skills/" + p.name: p for p in (REPO / "agy/skills").iterdir() if p.is_dir()})
         found += compare(home / ".gemini", links, "case A, step 3")
     if not shutil.which("agy"):
-        found.append(("NOTE", "`agy` is not on the PATH, so \"Gemini reviews\" and \"Gemini codes\" don't work: case D"))
+        found.append(("NOTE", "`agy` is not on the PATH, so Gemini can't review or code: case D"))
     git = ["git", "-C", str(REPO)]
     quiet = dict(stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, universal_newlines=True)
     fetched = subprocess.run(git + ["fetch", "-q", "origin", "main"], **quiet).returncode == 0

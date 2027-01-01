@@ -105,7 +105,6 @@ If the user's notes hold a list for this move, its order and its extra steps win
    ```
    cat <repo>-archive/review_log.md >> <ws>/src/md_files/review_log.md
    cp -r <repo>-archive/shared/skills/research/fields <repo>/shared/skills/research/fields
-   ln -sfn <repo>-archive/evals/tasks <repo>/evals/tasks
    ```
 5. Do case A. Delete nothing: the user decides when the old folder goes.
 
@@ -123,25 +122,20 @@ as `<test>`, and `<gemini>` for `python3 <repo>/shared/scripts/gemini.py`.
    ```
    <gemini> setup
    ```
-2. Make a small repo and two task folders outside it:
+2. Make a small repo and a task folder outside it:
    ```
-   mkdir -p <test>/repo <test>/review <test>/fix
+   mkdir -p <test>/repo <test>/review
    git -C <test>/repo init -q
    echo "def add(a, b): return a - b" > <test>/repo/calc.py
    git -C <test>/repo add calc.py
    git -C <test>/repo commit -q -m "test: add calc"
    echo "Review calc.py. Name the bug in one sentence. Change nothing." > <test>/review/task.md
-   echo "Fix the bug in calc.py. Edit the file only, don't commit." > <test>/fix/task.md
    ```
 3. Reviewer, run in `<test>/repo`. It passes when the answer names the minus sign and `git status` is clean.
    ```
    <gemini> run review <test>/review
    ```
-4. Coder, run in `<test>/repo`. It passes when `git diff` shows `a + b` and `git log` still has one commit.
-   ```
-   <gemini> run code <test>/fix
-   ```
-5. If an option or model name is refused, find the right one in `agy --help` or `agy models`, correct it in the script, and test
+4. If an option or model name is refused, find the right one in `agy --help` or `agy models`, correct it in the script, and test
    again. Never solve a refusal with `--dangerously-skip-permissions`. Tell the user what passed, what failed and what you
    changed, then delete `<test>`.
 

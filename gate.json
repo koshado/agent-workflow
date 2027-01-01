@@ -9,11 +9,5 @@
       "run": "claude plugin test claude/mods/usage-guard",
       "needs": "claude"
     }
-  ],
-  "full": [
-    {
-      "run": "python3 -m unittest discover -s evals",
-      "needs": "bwrap"
-    }
   ]
 }

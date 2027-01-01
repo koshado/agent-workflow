@@ -19,7 +19,7 @@ open(os.environ["FAKE_SEEN"], "w").write(json.dumps(sys.argv[1:]))
 if "FAKE_WRITES" in os.environ:
     open(os.environ["FAKE_WRITES"], "w").write("changed")
 if "FAKE_LOG" in os.environ:
-    open(os.environ["FAKE_LOG"], os.environ["FAKE_LOG_MODE"]).write("## 1. Gemini, coder\n")
+    open(os.environ["FAKE_LOG"], os.environ["FAKE_LOG_MODE"]).write("## 1. Gemini, reviewer")
 print(os.environ["FAKE_ANSWER"])
 sys.exit(int(os.environ.get("FAKE_EXIT", "0")))
 """

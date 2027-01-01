@@ -22,20 +22,25 @@ box = Path(os.environ["FAKE_BOX"])
 plan = json.loads((box / "plan.json").read_text())
 def git(*a): subprocess.run(["git", *a], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 text = "done"
-if "as the reviewer" in prompt:
+if plan.get("dead") and ("--resume" in sys.argv or "--conversation" in sys.argv):
+    text = "CRASH"
+elif "as the reviewer" in prompt:
     text = plan["reviews"].pop(0)
 elif "as the coder" in prompt:
     if plan.get("idle"):
         text = "nothing to do"
-    else:
+    elif "late" not in plan or not Path("work.txt").exists():
         with open("work.txt", "a") as f: f.write(me)
         git("add", "work.txt"); git("commit", "-m", "feat: work")
+    if plan.get("late"):
+        plan["late"] -= 1
+        text = "CRASH"
 elif plan.get("merge", True):
     git("add", "-A"); git("commit", "-m", "docs: log"); git("push", "origin", "HEAD:main")
 (box / "plan.json").write_text(json.dumps(plan))
 with open(box / "calls", "a") as f: f.write(me + "\\n")
 if text == "CRASH": sys.exit(1)
-print(json.dumps({"result" if me == "claude" else "response": text, "session_id": me}))
+print(json.dumps({"result" if me == "claude" else "response": text, "session_id": me, "total_cost_usd": None}))
 """
 
 
@@ -52,7 +57,8 @@ class PartnerTests(unittest.TestCase):
             fake = self.box / name
             fake.write_text(FAKE)
             fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
-        patch = mock.patch.dict(os.environ, {"PATH": "%s:%s" % (self.box, os.environ["PATH"]), "FAKE_BOX": str(self.box)})
+        patch = mock.patch.dict(os.environ, {"PATH": "%s:%s" % (self.box, os.environ["PATH"]), "FAKE_BOX": str(self.box),
+                                            "GIT_CONFIG_GLOBAL": os.devnull})
         patch.start()
         self.addCleanup(patch.stop)
         sh("git", "init", "-q", "--bare", "-b", "main", str(self.box / "origin"))
@@ -111,6 +117,30 @@ class PartnerTests(unittest.TestCase):
     def test_an_existing_change_goes_straight_to_the_reviewer(self):
         self.run_set("claude", "--existing", "HEAD..HEAD", reviews=["I agree"])
         self.assertEqual(self.calls()[0], "agy")
+
+    def test_a_log_that_did_not_reach_the_base_is_a_failure(self):
+        self.assertRaises(SystemExit, self.run_set, "claude", "--existing", "HEAD..HEAD", reviews=["I agree"], merge=False)
+
+    def test_a_dead_conversation_is_replaced_by_a_fresh_one(self):
+        for first, name, second in (("claude", "claude", "agy"), ("gemini", "agy", "claude")):
+            with self.subTest(first=first):
+                self.setUp()
+                self.run_set(first, "--fast", reviews=["A fault.\nI do not agree yet"], dead=True)
+                self.assertEqual(self.calls(), [name, second, name, name, name, name])
+
+    def test_a_commit_made_before_a_crash_counts(self):
+        self.assertRaises(SystemExit, self.run_set, "claude", reviews=["Good.\nI agree"], late=2)
+        with mock.patch("builtins.print"):
+            Set(self.box / "set").go()
+        self.assertEqual(self.calls(), ["claude", "claude", "claude", "agy", "claude"])
+
+    def test_a_missing_program_stops_the_set_with_a_reason(self):
+        for first, program in (("claude", "partner.agy"), ("gemini", "partner.shutil.which")):
+            with self.subTest(first=first):
+                self.setUp()
+                self.assertRaises(SystemExit, self.run_set, first, reviews=["CRASH", "CRASH"])
+                with mock.patch(program, return_value=None), mock.patch("builtins.print"):
+                    self.assertRaises(Failed, Set(self.box / "set").go)
 
 
 if __name__ == "__main__":

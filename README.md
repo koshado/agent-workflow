@@ -9,6 +9,7 @@ What it adds to a plain install:
 - `feature`: a code change from request to merge, with one independent review and no edits to existing tests.
 - `usage-guard`: near a plan limit, sessions stop their agents and write a handover instead of dying in the middle.
 - `no-ai-slop`, `research`, `research-auto`: writing, and work with papers.
+- `gemini`: say "Gemini reviews" or "Gemini codes" in a task, and Claude hands that step to Antigravity. Off otherwise.
 - `gate.py`: builds and tests a repo with one command.
 
 **To use it,** clone it, then change what is about me: the first paragraph of `CLAUDE.md` and `agy/GEMINI.md`, and the author
@@ -21,7 +22,7 @@ symlink at the path it expects.
 | File | Linked from |
 |---|---|
 | `CLAUDE.md` | `~/.claude/CLAUDE.md` |
-| `shared/skills/<name>`: `feature`, `no-ai-slop`, `research`, `research-auto` | `~/.claude/skills/<name>` |
+| `shared/skills/<name>`: `feature`, `gemini`, `no-ai-slop`, `research`, `research-auto` | `~/.claude/skills/<name>` |
 | `claude/agents/*.md` | `~/.claude/agents/<name>.md` |
 | `shared/hooks/handover_guard.py` | `~/.claude/hooks/handover_guard.py` |
 | `claude/settings.json` | not linked, because Claude Code writes to the live file: run `python3 claude/apply_settings.py` |

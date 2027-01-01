@@ -33,6 +33,8 @@ elif "as the coder" in prompt:
         git("commit", "--allow-empty", "-m", "feat: half"); Path("partner_log/old.md").write_text("changed")
     elif plan.get("asks"):
         git("commit", "--allow-empty", "-m", "feat: half"); text = plan["asks"].pop(0)
+    elif plan.get("drops") and Path("work.txt").exists():
+        git("checkout", "--detach", "origin/main"); git("commit", "--allow-empty", "-m", "fix: other")
     elif "late" not in plan or not Path("work.txt").exists():
         with open("work.txt", "a") as f: f.write(me)
         git("add", "work.txt"); git("commit", "-m", "feat: work")
@@ -150,15 +152,33 @@ class PartnerTests(unittest.TestCase):
                 self.setUp()
                 stop = "A conflict.\nI need the user"
                 self.assertRaises(SystemExit, self.run_set, "claude", *more, finish=[stop, stop], reviews=["I agree"] * 3)
+                agreed = json.loads((self.box / "set/state.json").read_text())["commit"]
+                turns = len(self.calls())
                 self.assertRaises(SystemExit, self.go)
+                self.assertEqual(len(self.calls()), turns + 1)
                 self.assertNotIn("work.txt", sh("git", "-C", str(self.box / "origin"), "ls-tree", "--name-only", "main"))
                 self.go("--say", "Take ours.")
                 self.assertIn("work.txt", sh("git", "-C", str(self.box / "origin"), "ls-tree", "--name-only", "main"))
+                sh("git", "-C", str(self.box / "origin"), "merge-base", "--is-ancestor", agreed, "main")
                 self.assertIn("A conflict.", (self.box / "set/log.md").read_text())
 
     def test_a_finish_that_crashed_after_leaving_the_branch_still_checks_the_agreed_commit(self):
         self.assertRaises(SystemExit, self.run_set, "claude", finish=["CRASH", "CRASH", "Done"], reviews=["I agree"])
         self.assertRaises(SystemExit, self.go)
+
+    def test_a_finish_that_stops_after_the_last_round_only_finishes_again(self):
+        self.assertRaises(SystemExit, self.run_set, "claude", finish=["No.\nI need the user"],
+                          reviews=["No.\nI do not agree yet"] * 3 + ["I agree"])
+        plan = json.loads((self.box / "plan.json").read_text())
+        del plan["finish"]
+        (self.box / "plan.json").write_text(json.dumps(plan))
+        self.go()
+        self.assertEqual(len(self.calls()), 10)
+        self.assertIn("work.txt", sh("git", "-C", str(self.box / "origin"), "ls-tree", "--name-only", "main"))
+
+    def test_a_turn_that_drops_the_accepted_work_is_a_failure(self):
+        self.assertRaises(SystemExit, self.run_set, "claude", drops=True, reviews=["No.\nI do not agree yet", "I agree"])
+        self.assertEqual(self.calls(), ["claude", "agy", "claude"])
 
     def test_done_without_a_clean_commit_is_a_failure(self):
         for plan in ({"idle": "Done"}, {"dirty": True}):

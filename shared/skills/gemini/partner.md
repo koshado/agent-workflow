@@ -31,6 +31,7 @@ You only start the script and report. Don't code, review, or add your own view o
 - End each turn with a last line that is only `Done`. If you need the user's decision or OK (`feature` names the cases), or a guard stops
   you before the work is finished, commit what you have, say what is open, and end with `I need the user` instead.
 - Later turns: for each finding, fix it or reject it with proof: a run or a line of code. Commit, and reply with what you did.
+  Never amend or rebase a commit that was reviewed.
 - Finish: merge back and push to the base as in section 5 of `feature`. Commit the log of the turns only if the
   script says so. Put this line directly above `Done`:
   `date | repo | partner | <kind of work> | <the numbers you got> | tests first time: yes or no | held: n serious, n small | wrong: n | after the fix: n`

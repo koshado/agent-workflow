@@ -15,6 +15,7 @@ from gemini import REPO, Failed, agy, call, signed_in
 PAGE = REPO / "shared/skills/gemini/partner.md"
 TURN_LIMIT_S = 1800
 MAX_ROUNDS = 4
+NOT_DONE = "coder, not done"
 VERDICTS = ("I agree", "I do not agree yet")
 MODELS = {"claude": "opus", "gemini": "gemini-4-neon-medium"}
 
@@ -115,12 +116,30 @@ class Set:
 
     def stop(self, text):
         """Keep an unfinished coder's answer in the log, so that the user's words make sense there."""
-        self.state["turns"].append({"round": 1, "name": self.state["first"], "role": "coder, not done", "text": text})
+        self.state["turns"].append({"round": 1, "name": self.state["first"], "role": NOT_DONE, "text": text})
         self.save()
         raise Failed("The coder is not done. Its answer was:\n%s\nRun `go %s`, with `--say` to answer it." % (text[-1500:], self.work))
 
+    def finished(self):
+        """The turns without unfinished ones at the end, which decide who goes next."""
+        turns = list(self.state["turns"])
+        while turns and turns[-1]["role"] == NOT_DONE:
+            turns.pop()
+        return turns
+
+    def has_work(self):
+        """Whether the coder's clone holds the last accepted commit."""
+        known = self.state.get("commit")
+        return not known or not call("git", "-C", str(self.work / self.state["first"]), "merge-base", "--is-ancestor", known, "HEAD").returncode
+
+    def return_to_work(self):
+        """Go back to the accepted commit if a stopped finish left the clone without it."""
+        if not self.has_work():
+            git(self.work / self.state["first"], "checkout", "-q", "--detach", self.state["commit"])
+
     def code(self):
         clone = self.work / self.state["first"]
+        self.return_to_work()
         first = not any(t["role"] == "coder" for t in self.state["turns"])
         text = self.add("coder", "Take your turn as the coder.")
         if last_line(text).lower() != "done":
@@ -130,6 +149,10 @@ class Set:
             self.state["turns"].pop()
             self.save()
             raise Failed("The coder left changes uncommitted or committed nothing. Its answer was:\n" + text[-600:])
+        if not self.has_work():
+            self.state["turns"].pop()
+            self.save()
+            raise Failed("The coder's commit does not contain its earlier work, %s. Run `go %s` to try again." % (self.state["commit"], self.work))
         self.state["commit"] = git(clone, "rev-parse", "HEAD")
         self.save()
 
@@ -144,14 +167,14 @@ class Set:
             raise Failed("The review did not end with a verdict. It ended with: " + text[-200:])
 
     def agreed(self):
-        turns = self.state["turns"]
+        turns = self.finished()
         return bool(turns) and turns[-1]["role"] == "reviewer" and last_line(turns[-1]["text"]) == VERDICTS[0]
 
     def go(self):
         """Run turns until both agree, or in fast mode until the coder has answered the review. Then merge."""
         s = self.state
         while not self.agreed():
-            turns = s["turns"]
+            turns = self.finished()
             roles = [t["role"] for t in turns]
             if not turns or roles[-1] != "coder":
                 since = roles[::-1].index("user") if "user" in roles else len(roles)
@@ -167,6 +190,7 @@ class Set:
     def merge(self):
         s = self.state
         clone = self.work / s["first"]
+        self.return_to_work()
         commit = s.setdefault("commit", git(clone, "rev-parse", "HEAD"))
         rounds = sum(t["role"] == "reviewer" for t in s["turns"])
         log = "partner_log/%s-%s.md" % (date.today(), self.work.name)

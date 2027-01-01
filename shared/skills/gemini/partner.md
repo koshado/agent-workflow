@@ -10,7 +10,10 @@ and `gemini/`, a clone of the project for each. Write only in your own clone and
 1. Take one task from the project's open work that the user agreed to. No other session may be working on it.
 2. Write `task.md`: the user's request word for word, then the base branch and who codes. Add nothing else, no hints and no opinion.
    What counts as done is the coder's first entry.
-3. Swap the roles after each task. In a project, let both code each kind of work (C++, Python, web, ML, design) where possible.
+3. Each task is one set, in one of two orders. Use the other order for the next task:
+   - **Claude first:** Claude codes, Gemini reviews, Claude fixes, Gemini checks, and so on until both agree.
+   - **Gemini first:** Gemini codes, Claude reviews, Gemini fixes, Claude checks, and so on until both agree.
+   In a project, try both orders on each kind of work (C++, Python, web, ML, design) where possible.
 4. Clone the project's GitHub address twice into `<work>`, and set the commit name and email that the project uses.
 5. Gemini's turn, run in `<work>/gemini` in the background. Use `--conversation <id>` from its second turn on:
    ```
@@ -39,9 +42,11 @@ Add each turn to the end of `log.md` under `## <round>. <Claude or Gemini>, <cod
 4. A bug found later gets the `escaped` line of `feature`, with the names of the coder and the reviewer.
 
 ## Conclusion
-Write one when the user says "enough logs", or offer it when a project has 4 finished tasks, 2 coded by each. Before that, say what is
-missing. For all projects together, use at least 2 projects.
+The question is which order to use for normal work: Claude first or Gemini first. Write a conclusion when the user says "enough logs",
+or offer it when a project has 4 finished sets, 2 in each order. If they are close, run a third set in each order. Before that, say what
+is missing. For all projects together, use at least 2 projects.
 
 Read every `partner` and `escaped` line and the logs behind them. Claude and Gemini each write a conclusion without seeing the other's.
-Show both, then one table: kind of work, who codes, who reviews, the numbers, and how sure. Write "no difference seen" where the
+Show both, then one table that compares the two orders: rounds, tests passed the first time, findings that held and that were wrong, and
+bugs found later. Name the better order, overall and for each kind of work, and say how sure it is. Write "no difference seen" where the
 numbers are close. So few tasks show a direction, not proof. This mode stays as it is until the user changes it.

@@ -1,5 +1,6 @@
 {
   "autoCompactWindow": 400000,
+  "claudeMdExcludes": ["/home/user/agent-workflow/CLAUDE.md"],
   "attribution": { "commit": "", "pr": "", "sessionUrl": false },
   "env": {
     "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",

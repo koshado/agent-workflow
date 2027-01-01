@@ -8,7 +8,8 @@ You only start the script and report. Don't code, review, or add your own view o
 1. Take one task that the user agreed to and that no other session works on. Ask your questions first, because the agents can't ask during a
    turn. A turn stops after 30 minutes, so split long work into parts that each can be tested and merged, and run one set after the other.
    Write the user's words and answers to a file, with no hints or opinion.
-2. Run it in the background. The script keeps its state, so `partner.py go <work>` continues a set that stopped:
+2. Run it in the background with `timeout` 7200000, because the default ends it after 30 minutes. The script keeps its state, so
+   `partner.py go <work>` continues a set that stopped:
    ```
    python3 <agent-md>/shared/scripts/partner.py start <scratchpad>/<topic> --repo <checkout> --base <branch> --task <file> --first claude
    ```

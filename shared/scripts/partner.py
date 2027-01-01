@@ -17,7 +17,8 @@ TURN_LIMIT_S = 1800
 MAX_ROUNDS = 4
 NOT_DONE = "coder, not done"
 VERDICTS = ("I agree", "I do not agree yet")
-MODELS = {"claude": "opus", "gemini": "gemini-4-neon-medium"}
+MODELS = {"claude": "opus", "gemini": "gemini-4-neon-high"}
+NO_GUARD = {"env": {"CLAUDE_CODE_PLUGIN_DIRS": ""}}
 
 
 def git(folder, *args):
@@ -35,17 +36,20 @@ def other(name):
     return "gemini" if name == "claude" else "claude"
 
 
-def ask(name, work, prompt, model, conversation):
-    """Give one prompt to a fresh or continued agent in its own clone. Return its text, conversation and cost."""
+def ask(name, work, prompt, model, conversation, allow):
+    """Give one prompt to a fresh or continued agent in its own clone. Return its text, conversation and cost.
+    `allow` names the commands that Gemini may run without asking."""
     program = shutil.which("claude") if name == "claude" else agy()
     if not program:
         raise Failed("%s is not installed" % name)
     if name == "claude":
-        args = [program, "--model", model, "--permission-mode", "auto", "--add-dir", str(work), "--output-format", "json"]
+        args = [program, "--model", model, "--effort", "high", "--settings", json.dumps(NO_GUARD),
+                "--permission-mode", "auto", "--add-dir", str(work), "--output-format", "json"]
         args += ["--resume", conversation] if conversation else []
     else:
         args = [program, "--no-server", "--model", model, "--mode", "auto", "--add-dir", str(work), "--output-format", "json",
-                "--print-timeout", "%ds" % TURN_LIMIT_S]
+                "--print-timeout", "%ds" % TURN_LIMIT_S,
+                "--settings", json.dumps({"permissions": {"allow": ["command(%s)" % c for c in allow]}})]
         args += ["--conversation", conversation] if conversation else []
     try:
         done = call(*(args + ["-p", prompt]), cwd=str(work / name), timeout=TURN_LIMIT_S + 60)
@@ -79,7 +83,7 @@ class Set:
         turns = ["## %d. %s, %s\n\n%s" % (t["round"], t["name"].title(), t["role"], t["text"]) for t in self.state["turns"]]
         return "\n\n".join(["# Task\n\n" + self.state["task"]] + turns) + "\n"
 
-    def turn(self, role, job):
+    def turn(self, role, job, allow=()):
         """Let one agent work, trying twice. The second try starts a fresh conversation."""
         s = self.state
         name = s["first"] if role == "coder" else other(s["first"])
@@ -89,7 +93,7 @@ class Set:
         for attempt in (1, 2):
             talk = s["talks"].get(name) if attempt == 1 else None
             try:
-                text, s["talks"][name], cost = ask(name, self.work, prompt, s["models"][name], talk)
+                text, s["talks"][name], cost = ask(name, self.work, prompt, s["models"][name], talk, allow)
                 break
             except Failed as reason:
                 print("%s, try %d: %s" % (name, attempt, reason), flush=True)
@@ -201,8 +205,9 @@ class Set:
         numbers = "coder: %s | %s | rounds: %d | minutes: %d | claude: $%.2f" % (
             s["first"].title(), "fast" if s["fast"] else "trial", rounds, round(s["seconds"] / 60), s["claude_usd"])
         rule = "Commit %s as it is." % log if keep else "Don't commit the log of the turns."
-        _, text = self.turn("coder", "The turns are over. Finish as the page says, into `%s`. %s The numbers for the line: `%s`."
-                            % (s["base"], rule, numbers))
+        push = "git push origin %s" % s["base"]
+        _, text = self.turn("coder", "The turns are over. Finish as the page says, into `%s`, and push with exactly `%s`. %s "
+                            "The numbers for the line: `%s`." % (s["base"], push, rule, numbers), [push])
         if last_line(text).lower() != "done":
             self.stop(text)
         git(clone, "fetch", "-q", "origin", s["base"])

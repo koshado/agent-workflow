@@ -55,9 +55,10 @@ ln -sfn <repo>/agy/personal-workflow ~/.gemini/config/plugins/personal-workflow
 ```
 
 **4. Join the private parts,** if the workspace has a notes repo at `<ws>/src/md_files` that holds these files. Repeat the
-first line for each workspace.
+first two lines for each workspace. The second one makes Claude read the rules; skip it if that file exists.
 ```
 ln -sfn <ws>/src/md_files/workspaces/<name of ws>/AGENTS.md <ws>/src/AGENTS.md
+echo "@AGENTS.md" > <ws>/src/CLAUDE.md
 ln -sfn <ws>/src/md_files/claude/settings.json <repo>/claude/settings.private.json
 git -C <repo> config gate.privateWords <ws>/src/md_files/private_words.txt
 ```

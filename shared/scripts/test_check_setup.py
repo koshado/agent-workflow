@@ -141,6 +141,15 @@ class CheckSetupTests(unittest.TestCase):
         self.assertIn("two days", notes[0])
         self.assertFalse((root / ".git" / "FETCH_HEAD").exists())
 
+    def test_settings_are_compared_with_the_containers_own_copy(self):
+        remote, root = self.set_up_shallow_cloud()
+        own = root / "claude/cloud/settings.json"
+        own.parent.mkdir(parents=True)
+        own.write_text('{"env": {"A": "@HOME@/old"}}')
+        for live, code in (('{"env": {"A": "%s/old"}}' % self.home, 0), ('{"env": {}}', 1)):
+            (self.claude / "settings.json").write_text(live)
+            self.assertEqual(self.run_check(CLAUDE_CODE_REMOTE="true")[0], code)
+
     def test_a_current_cloud_copy_prints_no_note(self):
         self.set_up_shallow_cloud()
         code, lines = self.run_check(CLAUDE_CODE_REMOTE="true")

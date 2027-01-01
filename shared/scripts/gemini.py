@@ -129,7 +129,9 @@ def run(folder, kind, allow, model, conversation):
     readable = (REPO, Path.home() / ".gemini/GEMINI.md", Path.home() / ".gemini/config")
     settings = {"permissions": {"allow": ["command(%s)" % c for c in commands] + ["read_file(%s)" % path for path in readable]}}
     prompt = ("Read %s/task.md with your file tool and do what it says. Read and search with your file tools. In the shell only these "
-              "commands work, one at a time, without pipes or cd: %s. Anything else ends this run.") % (folder, ", ".join(commands))
+              "commands work, one at a time, without pipes or cd: %s. Anything else ends this "
+              "run, and so does reading a file outside the current folder, %s and %s.") % (
+                  folder, ", ".join(commands), folder, ", ".join(map(str, readable)))
     args = [agy(), "--no-server", "--model", model or usual, "--mode", mode, "--add-dir", str(folder), "--settings", json.dumps(settings),
             "--output-format", "json", "--print-timeout", "%ds" % RUN_LIMIT_S]
     if conversation:

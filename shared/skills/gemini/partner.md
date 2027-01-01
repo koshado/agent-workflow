@@ -5,13 +5,18 @@ plan, follows the user's rules, and picks its own skills, agents and models.
 
 ## For the chat that starts a set
 You only start the script and report. Don't code, review, or add your own view of the work.
-1. Take one task that the user agreed to and that no other session works on. Write the user's words to a file, with no hints or opinion.
-2. Run it in the background. The script keeps its state, so `partner.py go <work>` continues a set that stopped:
+1. Take one task that the user agreed to and that no other session works on. Ask your questions first, because the agents can't ask during a
+   turn. A turn stops after 30 minutes, so split long work into parts that each can be tested and merged, and run one set after the other.
+   Write the user's words and answers to a file, with no hints or opinion.
+2. Run it in the background. The script keeps its state, so `partner.py go <work>` continues a set that stopped. If the
+   coder or a disagreement needs the user, ask them and pass their words on with `--say "<words>"`. Before you wait for them in a cloud session, push the
+   coder's branch and give them the log as a file, because the container can vanish:
    ```
    python3 <agent-md>/shared/scripts/partner.py start <scratchpad>/<topic> --repo <checkout> --base <branch> --task <file> --first claude
    ```
    `--first gemini` lets Gemini code. `--existing <from>..<to>` reviews a change that is already on the base.
-3. Give the user the result and the log. Without agreement after 4 rounds, show both views and let the user decide.
+3. Give the user the result and the log. Without agreement after 4 rounds, show both views and let the user decide. If Gemini is
+   out of quota or not signed in, say so and offer the normal way.
 4. The script commits the log only in a trial, and only to a project that has a `partner_log/` folder, such as agent-workflow. Never add
    that folder to another project. After a trial elsewhere, copy `<work>/log.md` to `partner_log/<date>-<project>-<topic>.md` in the private
    notes repo and push it. Without that repo, give the user the file. Then delete `<work>`.
@@ -22,6 +27,8 @@ You only start the script and report. Don't code, review, or add your own view o
 ## Coder
 - First turn: follow `feature`, sections 1 to 3, on a new branch in your clone. Commit, don't push. Reply with what counts as done, the
   commands you ran with their results, and whether the tests passed the first time.
+- End each turn with a last line that is only `Done`. If you need the user's decision or OK (`feature` names the cases), or a guard stops
+  you before the work is finished, commit what you have, say what is open, and end with `I need the user` instead.
 - Later turns: for each finding, fix it or reject it with proof: a run or a line of code. Commit, and reply with what you did.
 - Finish: merge back and push to the base as in section 5 of `feature`. Commit the log only if the script
   says so. Add a line to `review_log.md`, for a team repo the one that section 4 of `feature` names:
@@ -31,7 +38,7 @@ You only start the script and report. Don't code, review, or add your own view o
 ## Reviewer
 This replaces section 4 of `feature`. Judge the commit against the task and the checklist of `diff-reviewer`, and run what you need. Also judge
 what the coder says counts as done. Don't fix the code. Give each finding a severity, a file, a line and a case that goes wrong. End with a last
-line that is only `I agree` or `I do not agree yet`. Agreeing to be polite is a fault, and so is a finding you can't prove.
+line that is only `I agree` or `I do not agree yet`. Agreeing to be polite is a fault, and so is a finding you can't prove. What the user said in the log is settled.
 
 ## Conclusion
 The question is which order to use for normal work: Claude first or Gemini first. Write a conclusion when the user says "enough logs",

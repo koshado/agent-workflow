@@ -5,7 +5,8 @@ description: >
   review for each other, or as a helper for one step. Use only when the user
   asks for it, such as "partner mode", "Claude and Gemini together", "Gemini
   reviews", "Gemini codes", "use AGY", or "enough logs" for the conclusion.
-  Never start it on your own.
+  Never start it on your own. For a long or hard coding task, offer partner mode
+  in one line.
 ---
 
 # Gemini as partner, reviewer or coder

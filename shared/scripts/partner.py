@@ -26,6 +26,10 @@ def git(folder, *args):
     return done.stdout.strip()
 
 
+def last_line(text):
+    return text.splitlines()[-1].strip(" *.`")
+
+
 def other(name):
     return "gemini" if name == "claude" else "claude"
 
@@ -104,10 +108,19 @@ class Set:
         print("round %d, %s, %s: done" % (number, name, role), flush=True)
         return text
 
+    def say(self, words):
+        """Add the user's own words as a turn. The coder goes next."""
+        self.state["turns"].append({"round": 1 + sum(t["role"] == "user" for t in self.state["turns"]), "name": "user", "role": "user", "text": words})
+        self.save()
+
     def code(self):
         clone = self.work / self.state["first"]
-        first = not self.state["turns"]
+        first = not any(t["role"] == "coder" for t in self.state["turns"])
         text = self.add("coder", "Take your turn as the coder.")
+        if last_line(text).lower() != "done":
+            self.state["turns"].pop()
+            self.save()
+            raise Failed("The coder is not done. Its answer was:\n%s\nRun `go %s`, with `--say` to answer it." % (text[-1500:], self.work))
         if git(clone, "status", "--porcelain", "--untracked-files=no") or first and not git(clone, "log", "-1", "origin/%s..HEAD" % self.state["base"]):
             self.state["turns"].pop()
             self.save()
@@ -118,25 +131,27 @@ class Set:
         git(clone, "fetch", "-q", str(self.work / self.state["first"]), "HEAD")
         git(clone, "checkout", "-q", "-f", "--detach", "FETCH_HEAD")
         text = self.add("reviewer", "The coder's last commit is checked out. Take your turn as the reviewer.")
-        if text.splitlines()[-1].strip(" *.`") not in VERDICTS:
+        if last_line(text) not in VERDICTS:
             self.state["turns"].pop()
             self.save()
             raise Failed("The review did not end with a verdict. It ended with: " + text[-200:])
 
     def agreed(self):
         turns = self.state["turns"]
-        return bool(turns) and turns[-1]["role"] == "reviewer" and turns[-1]["text"].splitlines()[-1].strip(" *.`") == VERDICTS[0]
+        return bool(turns) and turns[-1]["role"] == "reviewer" and last_line(turns[-1]["text"]) == VERDICTS[0]
 
     def go(self):
         """Run turns until both agree, or in fast mode until the coder has answered the review. Then merge."""
         s = self.state
         while not self.agreed():
             turns = s["turns"]
-            if not turns or turns[-1]["role"] == "reviewer":
-                if len(turns) >= 2 * MAX_ROUNDS:
-                    raise Failed("No agreement after %d rounds. The user decides. Read %s/log.md" % (MAX_ROUNDS, self.work))
+            roles = [t["role"] for t in turns]
+            if not turns or roles[-1] != "coder":
+                since = roles[::-1].index("user") if "user" in roles else len(roles)
+                if since >= 2 * MAX_ROUNDS:
+                    raise Failed("No agreement after %d rounds. Read %s/log.md, then `go` with `--say` and the user's decision." % (MAX_ROUNDS, self.work))
                 self.code()
-            elif s["fast"] and len(turns) == 3:
+            elif s["fast"] and "reviewer" in roles:
                 break
             else:
                 self.review()
@@ -205,10 +220,18 @@ def main():
     new.add_argument("--existing", help="commit range on the base that only needs a review, such as a1b2..c3d4")
     new.add_argument("--claude-model", default=MODELS["claude"])
     new.add_argument("--gemini-model", default=MODELS["gemini"])
-    parts.add_parser("go", help="continue a set that stopped").add_argument("work")
+    more = parts.add_parser("go", help="continue a set that stopped")
+    more.add_argument("work")
+    more.add_argument("--say", help="the user's answer or decision, in their own words")
     args = parser.parse_args()
     try:
-        start(args) if args.part == "start" else Set(args.work).go()
+        if args.part == "start":
+            start(args)
+            return
+        one = Set(args.work)
+        if args.say:
+            one.say(args.say)
+        one.go()
     except Failed as reason:
         sys.exit(str(reason))
 

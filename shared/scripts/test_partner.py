@@ -29,6 +29,8 @@ elif "as the reviewer" in prompt:
 elif "as the coder" in prompt:
     if plan.get("idle"):
         text = "nothing to do"
+    elif plan.get("asks"):
+        git("commit", "--allow-empty", "-m", "feat: half"); text = plan["asks"].pop(0)
     elif "late" not in plan or not Path("work.txt").exists():
         with open("work.txt", "a") as f: f.write(me)
         git("add", "work.txt"); git("commit", "-m", "feat: work")
@@ -36,7 +38,7 @@ elif "as the coder" in prompt:
         plan["late"] -= 1
         text = "CRASH"
 elif plan.get("merge", True):
-    git("add", "-A"); git("commit", "-m", "docs: log"); git("push", "origin", "HEAD:main")
+    git("add", "-A"); git("commit", "--allow-empty", "-m", "docs: log"); git("push", "origin", "HEAD:main")
 (box / "plan.json").write_text(json.dumps(plan))
 with open(box / "calls", "a") as f: f.write(me + "\\n")
 if text == "CRASH": sys.exit(1)
@@ -83,6 +85,7 @@ class PartnerTests(unittest.TestCase):
         for first, second, name in (("claude", "agy", "claude"), ("gemini", "claude", "agy")):
             with self.subTest(first=first):
                 self.setUp()
+                self.add_log_folder()
                 self.run_set(first, reviews=["A fault.\nI do not agree yet", "Good.\n**I agree**"])
                 self.assertEqual(self.calls(), [name, second, name, second, name])
                 log = sh("git", "-C", str(self.box / "origin"), "show", "main:partner_log/%s" % self.log_name())
@@ -90,7 +93,7 @@ class PartnerTests(unittest.TestCase):
                 self.assertIn("## 2. %s, coder" % first.title(), log)
 
     def log_name(self):
-        return sh("git", "-C", str(self.box / "origin"), "ls-tree", "--name-only", "main:partner_log").strip()
+        return sh("git", "-C", str(self.box / "origin"), "ls-tree", "--name-only", "main:partner_log").split()[0]
 
     def test_fast_mode_skips_the_final_check(self):
         self.run_set("claude", "--fast", reviews=["A fault.\nI do not agree yet"])
@@ -121,6 +124,27 @@ class PartnerTests(unittest.TestCase):
         self.assertRaises(Failed, Set(self.box / "set").go)
         self.assertEqual(len(self.calls()), 8)
 
+    def go(self, *more):
+        with mock.patch.object(sys, "argv", ["partner.py", "go", str(self.box / "set"), *more]), mock.patch("builtins.print"):
+            main()
+
+    def test_a_coder_that_is_not_done_waits_for_the_users_words(self):
+        for more in ([], ["--fast"]):
+            with self.subTest(more=more):
+                self.setUp()
+                self.assertRaises(SystemExit, self.run_set, "claude", *more, asks=["Which one?\nI need the user"], reviews=["No.\nI do not agree yet", "I agree"])
+                self.assertEqual(self.calls(), ["claude"])
+                self.go("--say", "The blue one.")
+                self.assertEqual(self.calls(), ["claude", "claude", "agy", "claude"] + ([] if more else ["agy"]) + ["claude"])
+                log = (self.box / "set/log.md").read_text()
+                self.assertIn("The blue one.", log)
+                self.assertNotIn("Which one?", log)
+
+    def test_the_users_decision_reopens_a_set_without_agreement(self):
+        self.assertRaises(SystemExit, self.run_set, "claude", reviews=["No.\nI do not agree yet"] * 4 + ["I agree"])
+        self.go("--say", "Keep it as it is.")
+        self.assertEqual(self.calls()[8:], ["claude", "agy", "claude"])
+
     def test_a_stopped_set_continues_where_it_was(self):
         self.assertRaises(SystemExit, self.run_set, "claude", reviews=["CRASH", "CRASH", "Good.\nI agree"])
         with mock.patch("builtins.print"):
@@ -138,6 +162,7 @@ class PartnerTests(unittest.TestCase):
         self.assertEqual(self.calls()[0], "agy")
 
     def test_a_log_that_did_not_reach_the_base_is_a_failure(self):
+        self.add_log_folder()
         self.assertRaises(SystemExit, self.run_set, "claude", "--existing", "HEAD..HEAD", reviews=["I agree"], merge=False)
 
     def test_a_dead_conversation_is_replaced_by_a_fresh_one(self):

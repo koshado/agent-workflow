@@ -128,33 +128,6 @@ in `shared/`.
 that lose work (a force push, `clean`, `checkout`, `stash drop`, a forced branch delete), feature-branch pushes and AI
 attribution in commits, and asks (`force_ask`) on `git push -u`, `ssh`, `sshpass`, `scp`, `sftp` and `rsync`.
 
-## Testing a change to the rules
-
-`evals/ab.py` shows whether a change to the rules, skills or agents helps. It gives Claude the same tasks with two versions
-of this repo, several times each. The tasks replay real changes, and hidden tests check the result, including bugs that a
-review caught at the time. My tasks come from private repos, so `evals/tasks/` is not in git: add your own.
-
-1. Ask a fresh agent what to cut from the idea, what an existing command already does, and what contradicts another rule.
-   Then put it on a branch of this repo. Test one idea at a time. Many small ones can share a branch: if the branch
-   doesn't help, drop them all, otherwise take them out one by one to see which mattered.
-2. `python3 evals/ab.py run <ws>/data/agent-md-evals/<name> --b <branch>` compares it with `main` (pass `--harness agy`
-   and `--model gemini-4-neon-medium` to run on Antigravity CLI instead of Claude Code). Above 75% of the 5-hour limit
-   (85% weekly) it tapers to one run at a time, and stops starting runs at 88% of the 5-hour limit or 90% of the weekly
-   one. Claude eval sandboxes disable `usage-guard` so runs aren't cut off at 75%.
-   Don't run it beside normal sessions, which stop at 85%. The same command carries on later;
-   `score <folder>` re-scores saved runs without starting new ones.
-3. Read `report.md` in that folder. Decide on "hidden tests passed": with seven measures, one of them often looks different
-   by luck. The difference has to be larger than "chance stays under", which two equal versions reach by luck 1 time in 20.
-   Compare cost and time only when the hidden tests come out equal.
-
-- The runs can't see the real repos, `~/.ssh` or old sessions of either account, and they push to a throwaway remote.
-  `~/.claude/settings.json` is not part of a version: both sides use the live one.
-- A new task is a folder in `evals/tasks/` with `task.json`, `prompt.md` and `hidden_test.py`. `python3 evals/ab.py check` must
-  show that its hidden tests fail on the old code and pass on the real fix. A task that every version solves tells nothing.
-- Each task is one repo with one branch and no vehicle, so it can't show whether a rule about branches, colleagues'
-  pushes or vehicle trials helps.
-- It doesn't judge writing. For that, read pairs of texts without knowing which version wrote which.
-
 ## Upkeep
 
 - Tests: `python3 shared/scripts/gate.py`.

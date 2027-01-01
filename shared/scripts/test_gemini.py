@@ -55,8 +55,8 @@ class GeminiTests(unittest.TestCase):
         self.assertNotIn("command(*)", allowed)
 
     def test_every_answer_is_kept_and_a_follow_up_goes_to_the_same_conversation(self):
-        run(self.folder, "code", [], None, None)
-        run(self.folder, "code", [], None, "c1")
+        run(self.folder, "review", [], None, None)
+        run(self.folder, "review", [], None, "c1")
         self.assertEqual(self.seen()["--conversation"], "c1")
         self.assertEqual(len(list(self.folder.glob("answer-*.json"))), 2)
 
@@ -86,8 +86,6 @@ class GeminiTests(unittest.TestCase):
             subprocess.run(["git"] + command, check=True)
         with mock.patch.dict(os.environ, FAKE_WRITES=str(repo / "calc.py")):
             self.assertRaises(Failed, run, self.folder, "review", [], None, None)
-            (repo / "calc.py").write_text("original")
-            self.assertEqual(run(self.folder, "code", [], None, None)[0]["response"], "No faults.")
 
     def test_nothing_runs_when_signed_out_or_without_a_task(self):
         with mock.patch.dict(os.environ, FAKE_SIGNED_OUT="1"):

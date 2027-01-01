@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Hand a review or a coding task to Gemini through the Antigravity CLI, on a PC or in a cloud session."""
+"""Hand a review to Gemini through the Antigravity CLI, on a PC or in a cloud session."""
 import argparse
 import json
 import os
@@ -15,7 +15,7 @@ INSTALLER = "https://antigravity.google/cli/install.sh"
 SCREEN = "agy-login"
 READ_COMMANDS = ("git diff", "git log", "git show", "git status", "ls")
 RUN_LIMIT_S = 1800
-KINDS = {"review": ("plan", "gemini-4-neon-high"), "code": ("accept-edits", "gemini-4-neon-medium")}
+KINDS = {"review": ("plan", "gemini-4-neon-high")}
 
 
 class Failed(Exception):
@@ -128,19 +128,19 @@ def run(folder, kind, allow, model, conversation):
     commands = list(READ_COMMANDS) + allow
     readable = (REPO, Path.home() / ".gemini/GEMINI.md", Path.home() / ".gemini/config")
     settings = {"permissions": {"allow": ["command(%s)" % c for c in commands] + ["read_file(%s)" % path for path in readable]}}
-    prompt = ("Read %s/task.md with your file tool and do what it says. Read, search and edit with your file tools. In the shell only these "
+    prompt = ("Read %s/task.md with your file tool and do what it says. Read and search with your file tools. In the shell only these "
               "commands work, one at a time, without pipes or cd: %s. Anything else ends this run.") % (folder, ", ".join(commands))
     args = [agy(), "--no-server", "--model", model or usual, "--mode", mode, "--add-dir", str(folder), "--settings", json.dumps(settings),
             "--output-format", "json", "--print-timeout", "%ds" % RUN_LIMIT_S]
     if conversation:
         args += ["--conversation", conversation]
     before = tracked_state()
-    if kind == "review" and not before[0]:
+    if not before[0]:
         raise Failed("Start a review inside a git repo that has a commit.")
     done = call(*(args + ["-p", prompt]), timeout=RUN_LIMIT_S + 60)
     number = len(list(folder.glob("answer-*.json"))) + 1
     (folder / ("answer-%d.json" % number)).write_text(done.stdout, encoding="utf-8", errors="surrogateescape")
-    if kind == "review" and tracked_state() != before:
+    if tracked_state() != before:
         raise Failed("The review changed files in this repo. Look at `git status` and `git log` before you go on.")
     try:
         answer = json.loads(done.stdout)

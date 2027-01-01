@@ -64,8 +64,8 @@ const askForHandover = async ($: EngineInterface, limit: Reading): Promise<strin
   $.ui.toast(`Usage guard: ${limit.text}. Claude is writing a handover, then stopping.`)
   await log($, 'handover asked', { limit: limit.kind })
   return limit.kind === 'context'
-    ? `Usage guard: ${limit.text}. If the task needs only a few more tool calls, finish it. Otherwise start nothing ` +
-        `new and ${HANDOVER} Give the user one message to paste into a fresh session.`
+    ? `Usage guard: ${limit.text}. You have ${HANDOVER_CALLS} tool calls left. Commit and push first. Start nothing new and ` +
+        `${HANDOVER} Start the new session if you have the tool for it, or give the user one message to paste into it.`
     : `Usage guard: ${limit.text}. Stop the current work and start nothing new. In a few tool calls: ${HANDOVER}`
 }
 
@@ -128,7 +128,9 @@ export const register: Register = on => {
     if (stop.calls <= HANDOVER_CALLS) return next(e)
     if (stop.calls === HANDOVER_CALLS + 1) await log($, 'session stopped')
     return {
-      deny: `Stop: ${limit.text}. Only files under \`md_files/\` can still be read or written. Finish the handover and end the turn.`,
+      deny:
+        `Stop: ${limit.text}. Only files under \`md_files/\` can still be read or written, and \`create_session\` still works. ` +
+        'Finish the handover, tell the user what is not pushed, and end the turn.',
     }
   })
 
@@ -155,7 +157,7 @@ export const register: Register = on => {
       for (const [kind, stop] of stops) if (kind !== 'context') stops.set(kind, { ...stop, isResumed: true })
       const full = stops.get('context')
       if (full) {
-        full.calls = Math.min(full.calls, HANDOVER_CALLS - CALLS_PER_MESSAGE)
+        full.calls = HANDOVER_CALLS - CALLS_PER_MESSAGE
         const reminder =
           'Usage guard: the context is full, and a new message does not lift that. Begin your reply by telling the user that ' +
           `this session is full and giving the link or the message for the new one. You have ${CALLS_PER_MESSAGE} tool calls, ` +

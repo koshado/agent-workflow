@@ -289,6 +289,25 @@ test('a new message in a full session gives five calls for the handover and a re
   expect((await $.tool.call({ tool: 'mcp__claude-code-remote__create_session' })).deny).toBe(undefined)
 })
 
+test('a message sent early in the handover also leaves five calls', async ($: any, on: any) => {
+  engine(on, () => context(300_000))
+  for (let i = 0; i < 3; i++) await $.tool.call(bash)
+  await $.prompt.submit({ text: 'go on', wait: false, origin: { kind: 'composer' } })
+  for (let i = 0; i < 5; i++) expect((await $.tool.call(bash)).deny).toBe(undefined)
+  expect((await $.tool.call(bash)).deny).toMatch(/end the turn/)
+})
+
+test('a message lifts a plan limit that shares the stop, but not the full context', async ($: any, on: any) => {
+  let reading = context(300_000, 90)
+  engine(on, () => reading)
+  await stopped($)
+  await $.prompt.submit({ text: 'go on', wait: false, origin: { kind: 'composer' } })
+  for (let i = 0; i < 5; i++) await $.tool.call(bash)
+  expect((await $.tool.call(bash)).deny).toMatch(/context is full/)
+  reading = context(40_000, 90)
+  for (let i = 0; i < 25; i++) expect((await $.tool.call(bash)).deny).toBe(undefined)
+})
+
 test('a model with a smaller window stops at three quarters of it', async ($: any, on: any) => {
   let reading = context(149_999, 10, 200_000)
   engine(on, () => reading)

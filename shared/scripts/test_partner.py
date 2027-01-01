@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import partner
 from partner import Failed, Set, main
 
 FAKE = """#!/usr/bin/env python3
@@ -216,6 +217,13 @@ class PartnerTests(unittest.TestCase):
             with self.subTest(plan=plan):
                 self.setUp()
                 self.assertRaises(SystemExit, self.run_set, "claude", **plan)
+
+    def test_gemini_may_push_only_the_base_and_only_when_it_finishes(self):
+        with mock.patch("partner.call", wraps=partner.call) as seen:
+            self.run_set("gemini", reviews=["Good.\nI agree"])
+        turns = [c.args for c in seen.call_args_list if c.args[0].endswith("agy") and "-p" in c.args]
+        allowed = [json.loads(a[a.index("--settings") + 1])["permissions"]["allow"] for a in turns]
+        self.assertEqual(allowed, [[], ["command(git push origin main)"]])
 
     def test_an_existing_change_goes_straight_to_the_reviewer(self):
         self.run_set("claude", "--existing", "HEAD..HEAD", reviews=["I agree"])

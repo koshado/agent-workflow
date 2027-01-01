@@ -9,8 +9,8 @@ What it adds to a plain install:
 - `feature`: a code change from request to merge, with one independent review and no edits to existing tests.
 - `usage-guard`: near a plan limit, sessions stop their agents and write a handover instead of dying in the middle.
 - `no-ai-slop`, `research`, `research-auto`: writing, and work with papers.
-- `gemini`: say "Gemini reviews" or "Gemini codes" in a task, and Claude hands that step to Antigravity, on the PC or
-  from the phone. In "partner mode" both are masters that code and review for each other. Off otherwise.
+- `gemini`: say "Gemini reviews" in a task, and Claude hands the review to Antigravity, on the PC or from the phone. In
+  "partner mode" both are masters that code and review for each other. Off otherwise.
 - `gate.py`: builds and tests a repo with one command.
 
 **Agents:** when the user points you to this repo, first run `python3 shared/scripts/check_setup.py`. It changes nothing and

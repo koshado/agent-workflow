@@ -91,7 +91,7 @@ otherwise use a branch or worktree as in section 1.
 - Check again only if the base moved in code this change builds or tests.
 - Resolve a conflict when both sides' intent is clear; otherwise `git merge --abort` and ask.
 - Leave the branch unmerged when the user said to keep the work local, or when it needs them: a decision, a check only
-  they can judge, an existing test that would have to change, or a second review that still finds a serious bug. A
+  they can judge, an existing test that would have to change, or a serious bug that you can't fix and test. A
   pending vehicle trial doesn't stop the merge and push to its `dev_` branch.
 - Push once the checks pass, the review is done and nothing waits on the user: fetch, merge the remote base if it moved
   and check again, then `git -C <repo> push origin <base>`.

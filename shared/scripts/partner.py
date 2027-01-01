@@ -148,17 +148,22 @@ class Set:
         commit = git(clone, "rev-parse", "HEAD")
         rounds = sum(t["role"] == "reviewer" for t in s["turns"])
         log = "partner_log/%s-%s.md" % (date.today(), self.work.name)
-        (clone / "partner_log").mkdir(exist_ok=True)
-        (clone / log).write_text(self.log(), encoding="utf-8")
+        keep = not s["fast"] and (clone / "partner_log").is_dir()
+        if keep:
+            (clone / log).write_text(self.log(), encoding="utf-8")
         numbers = "coder: %s | %s | rounds: %d | minutes: %d | claude: $%.2f" % (
             s["first"].title(), "fast" if s["fast"] else "trial", rounds, round(s["seconds"] / 60), s["claude_usd"])
-        _, text = self.turn("coder", "The turns are over. Finish as the page says, into `%s`. Commit %s as it is. The numbers for the line: `%s`."
-                            % (s["base"], log, numbers))
+        rule = "Commit %s as it is." % log if keep else "Don't commit the log of the turns."
+        _, text = self.turn("coder", "The turns are over. Finish as the page says, into `%s`. %s The numbers for the line: `%s`."
+                            % (s["base"], rule, numbers))
         git(clone, "fetch", "-q", "origin", s["base"])
-        for what, check in (("The work", ("merge-base", "--is-ancestor", commit, "FETCH_HEAD")), (log, ("cat-file", "-e", "FETCH_HEAD:" + log))):
+        checks = [("The work", ("merge-base", "--is-ancestor", commit, "FETCH_HEAD"))]
+        if keep:
+            checks.append((log, ("cat-file", "-e", "FETCH_HEAD:" + log)))
+        for what, check in checks:
             if call("git", "-C", str(clone), *check).returncode:
                 raise Failed("%s is not on %s. The coder said:\n%s" % (what, s["base"], text[-800:]))
-        print("Merged into %s. %s\n\n%s\n\nLog: %s" % (s["base"], numbers, text, log))
+        print("Merged into %s. %s\n\n%s\n\nLog: %s" % (s["base"], numbers, text, log if keep else self.work / "log.md"))
 
 
 def start(args):

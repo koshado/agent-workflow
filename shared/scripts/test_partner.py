@@ -96,6 +96,25 @@ class PartnerTests(unittest.TestCase):
         self.run_set("claude", "--fast", reviews=["A fault.\nI do not agree yet"])
         self.assertEqual(self.calls(), ["claude", "agy", "claude", "claude"])
 
+    def add_log_folder(self):
+        (self.repo / "partner_log").mkdir()
+        (self.repo / "partner_log/old.md").write_text("old")
+        sh("git", "-C", str(self.repo), "add", "partner_log")
+        sh("git", "-C", str(self.repo), "commit", "-q", "-m", "docs: log")
+        sh("git", "-C", str(self.repo), "push", "-q", "origin", "HEAD:main")
+
+    def test_only_a_trial_in_a_project_with_a_log_folder_commits_the_log(self):
+        for folder, more, logs in ((False, [], 0), (False, ["--fast"], 0), (True, ["--fast"], 1), (True, [], 2)):
+            with self.subTest(folder=folder, more=more):
+                self.setUp()
+                if folder:
+                    self.add_log_folder()
+                self.run_set("claude", *more, reviews=["Good.\nI agree"])
+                files = sh("git", "-C", str(self.box / "origin"), "ls-tree", "-r", "--name-only", "main").split()
+                self.assertIn("work.txt", files)
+                self.assertEqual(sum("log" in f for f in files), logs)
+                self.assertIn("Good.", (self.box / "set/log.md").read_text())
+
     def test_it_stops_after_four_rounds_without_a_merge(self):
         self.assertRaises(SystemExit, self.run_set, "claude", reviews=["No.\nI do not agree yet"] * 9)
         self.assertEqual(len(self.calls()), 8)

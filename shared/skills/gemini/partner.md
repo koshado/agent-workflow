@@ -11,8 +11,10 @@ You only start the script and report. Don't code, review, or add your own view o
    python3 <agent-md>/shared/scripts/partner.py start <scratchpad>/<topic> --repo <checkout> --base <branch> --task <file> --first claude
    ```
    `--first gemini` lets Gemini code. `--existing <from>..<to>` reviews a change that is already on the base.
-3. Give the user the result and the log. Without agreement after 4 rounds, show both views and let the user decide. Delete `<work>` after
-   the merge.
+3. Give the user the result and the log. Without agreement after 4 rounds, show both views and let the user decide.
+4. The script commits the log only in a trial, and only to a project that has a `partner_log/` folder, such as agent-workflow. Never add
+   that folder to another project. After a trial elsewhere, copy `<work>/log.md` to `partner_log/<date>-<project>-<topic>.md` in the private
+   notes repo and push it. Without that repo, give the user the file. Then delete `<work>`.
 
 **Trial:** use the other order for each next task, and try both orders on each kind of work (C++, Python, web, ML, design).
 **Normal work, after the conclusion:** add `--fast`, with the better order. It stops after code, review and fix.
@@ -21,7 +23,8 @@ You only start the script and report. Don't code, review, or add your own view o
 - First turn: follow `feature`, sections 1 to 3, on a new branch in your clone. Commit, don't push. Reply with what counts as done, the
   commands you ran with their results, and whether the tests passed the first time.
 - Later turns: for each finding, fix it or reject it with proof: a run or a line of code. Commit, and reply with what you did.
-- Finish: merge back and push to the base as in section 5 of `feature`. Commit the log, and add a line to `review_log.md`:
+- Finish: merge back and push to the base as in section 5 of `feature`. Commit the log only if the script
+  says so. Add a line to `review_log.md`, for a team repo the one that section 4 of `feature` names:
   `date | repo | partner | <kind of work> | <the numbers you got> | tests first time: yes or no | held: n serious, n small | wrong: n | after the fix: n`
   "After the fix" counts the real problems that the reviewer still found after your first fix, or `not checked` in fast mode.
 
@@ -35,6 +38,6 @@ The question is which order to use for normal work: Claude first or Gemini first
 or offer it when a project has 4 finished sets, 2 in each order. If they are close, run a third set in each order. Before that, say what
 is missing. For all projects together, use at least 2 projects.
 
-Read every `partner` and `escaped` line and the logs behind them. Claude and Gemini each write a conclusion without seeing the other's.
-Show both, then one table that compares the two orders by the numbers in those lines and bugs found later. Name the better order, overall and
+Read every `partner` and `escaped` line and the logs behind them, also those in the notes repo. Claude and Gemini each write a
+conclusion without seeing the other's. Show both, then one table that compares the two orders by the numbers in those lines and bugs found later. Name the better order, overall and
 for each kind of work, and say how sure it is. Write "no difference seen" where the numbers are close. So few tasks show a direction, not proof.

@@ -18,7 +18,7 @@ Follow the `feature` skill. Only its review step changes, and only for this task
 the gate, commit, merge and push. Gemini only reads files.
 
 It works on the PC and in cloud sessions (phone). `<gemini>` below is `python3 <agent-md>/shared/scripts/gemini.py`, where
-`<agent-md>` is `readlink -f ~/.claude/agent-md` in a cloud session.
+`<agent-md>` is `~/.claude/agent-md` in a cloud session.
 
 ## Get ready
 Run `<gemini> setup`. It changes nothing when all is there.

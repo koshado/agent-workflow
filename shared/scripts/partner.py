@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
-import subprocess
+import shutil
 import sys
 import time
 from datetime import date
@@ -32,24 +32,25 @@ def other(name):
 
 def ask(name, work, prompt, model, conversation):
     """Give one prompt to a fresh or continued agent in its own clone. Return its text, conversation and cost."""
+    program = shutil.which("claude") if name == "claude" else agy()
+    if not program:
+        raise Failed("%s is not installed" % name)
     if name == "claude":
-        args = ["claude", "--model", model, "--permission-mode", "auto", "--add-dir", str(work), "--output-format", "json"]
+        args = [program, "--model", model, "--permission-mode", "auto", "--add-dir", str(work), "--output-format", "json"]
         args += ["--resume", conversation] if conversation else []
     else:
-        args = [agy(), "--no-server", "--model", model, "--mode", "auto", "--add-dir", str(work), "--output-format", "json",
+        args = [program, "--no-server", "--model", model, "--mode", "auto", "--add-dir", str(work), "--output-format", "json",
                 "--print-timeout", "%ds" % TURN_LIMIT_S]
         args += ["--conversation", conversation] if conversation else []
     try:
         done = call(*(args + ["-p", prompt]), cwd=str(work / name), timeout=TURN_LIMIT_S + 60)
         answer = json.loads(done.stdout)
-    except subprocess.TimeoutExpired:
-        raise Failed("%s took longer than %d minutes" % (name, TURN_LIMIT_S // 60))
     except ValueError:
         raise Failed("%s gave no answer: %s" % (name, (done.stdout + done.stderr)[-400:]))
     text = (answer.get("result") or answer.get("response") or "").strip()
     if done.returncode or answer.get("is_error") or answer.get("status", "SUCCESS") != "SUCCESS" or not text:
         raise Failed("%s failed: %s" % (name, (text or done.stderr)[-400:]))
-    return text, answer.get("session_id") or answer.get("conversation_id"), answer.get("total_cost_usd", 0)
+    return text, answer.get("session_id") or answer.get("conversation_id"), answer.get("total_cost_usd") or 0
 
 
 class Set:
@@ -74,15 +75,16 @@ class Set:
         return "\n\n".join(["# Task\n\n" + self.state["task"]] + turns) + "\n"
 
     def turn(self, role, job):
-        """Let one agent work, trying twice."""
+        """Let one agent work, trying twice. The second try starts a fresh conversation."""
         s = self.state
         name = s["first"] if role == "coder" else other(s["first"])
         prompt = ("You are %s, the %s. Read %s, then the task and all turns so far in %s/log.md. %s Your clone is the current folder. "
                   "Your reply is saved word for word as your turn.") % (name.title(), role, PAGE, self.work, job)
         started = time.time()
         for attempt in (1, 2):
+            talk = s["talks"].get(name) if attempt == 1 else None
             try:
-                text, s["talks"][name], cost = ask(name, self.work, prompt, s["models"][name], s["talks"].get(name))
+                text, s["talks"][name], cost = ask(name, self.work, prompt, s["models"][name], talk)
                 break
             except Failed as reason:
                 print("%s, try %d: %s" % (name, attempt, reason), flush=True)
@@ -104,10 +106,9 @@ class Set:
 
     def code(self):
         clone = self.work / self.state["first"]
-        before = git(clone, "rev-parse", "HEAD")
         first = not self.state["turns"]
         text = self.add("coder", "Take your turn as the coder.")
-        if git(clone, "status", "--porcelain", "--untracked-files=no") or first and git(clone, "rev-parse", "HEAD") == before:
+        if git(clone, "status", "--porcelain", "--untracked-files=no") or first and not git(clone, "log", "-1", "origin/%s..HEAD" % self.state["base"]):
             self.state["turns"].pop()
             self.save()
             raise Failed("The coder left changes uncommitted or committed nothing. Its answer was:\n" + text[-600:])
@@ -154,8 +155,9 @@ class Set:
         _, text = self.turn("coder", "The turns are over. Finish as the page says, into `%s`. Commit %s as it is. The numbers for the line: `%s`."
                             % (s["base"], log, numbers))
         git(clone, "fetch", "-q", "origin", s["base"])
-        if call("git", "-C", str(clone), "merge-base", "--is-ancestor", commit, "FETCH_HEAD").returncode:
-            raise Failed("Not merged into %s. The coder said:\n%s" % (s["base"], text[-800:]))
+        for what, check in (("The work", ("merge-base", "--is-ancestor", commit, "FETCH_HEAD")), (log, ("cat-file", "-e", "FETCH_HEAD:" + log))):
+            if call("git", "-C", str(clone), *check).returncode:
+                raise Failed("%s is not on %s. The coder said:\n%s" % (what, s["base"], text[-800:]))
         print("Merged into %s. %s\n\n%s\n\nLog: %s" % (s["base"], numbers, text, log))
 
 

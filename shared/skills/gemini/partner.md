@@ -37,7 +37,9 @@ Add each turn to the end of `log.md` under `## <round>. <Claude or Gemini>, <cod
 1. Each adds a last entry: what the other did better, what it did worse, and what it missed itself.
 2. The coder copies `log.md` to `partner_log/<date>-<topic>.md` in the project, adds this line to `review_log.md`, and merges back
    and pushes as in section 5 of `feature`:
-   `date | repo | partner | <kind of work> | coder: <name> | rounds | tests first time: yes or no | findings held: n | findings wrong: n`
+   `date | repo | partner | <kind of work> | coder: <name> | rounds | tests first time: yes or no | held: n serious, n small | wrong: n | after the fix: n | minutes: n`
+   "After the fix" counts the real problems that the reviewer still found after the coder's first fix. Minutes run from the first turn
+   to the agreement, without waits for the user.
 3. Claude gives the user the result, both verdicts and the log. Delete `<work>` after the push.
 4. A bug found later gets the `escaped` line of `feature`, with the names of the coder and the reviewer.
 
@@ -47,8 +49,8 @@ or offer it when a project has 4 finished sets, 2 in each order. If they are clo
 is missing. For all projects together, use at least 2 projects.
 
 Read every `partner` and `escaped` line and the logs behind them. Claude and Gemini each write a conclusion without seeing the other's.
-Show both, then one table that compares the two orders: rounds, tests passed the first time, findings that held and that were wrong, and
-bugs found later. Name the better order, overall and for each kind of work, and say how sure it is. Write "no difference seen" where the
+Show both, then one table that compares the two orders: rounds, tests passed the first time, findings that held and that were wrong, problems
+left after the first fix, minutes, and bugs found later. Name the better order, overall and for each kind of work, and say how sure it is. Write "no difference seen" where the
 numbers are close. So few tasks show a direction, not proof.
 
 ## Normal work, after the conclusion

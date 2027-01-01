@@ -14,8 +14,9 @@ What it adds to a plain install:
 
 **To use it,** clone it, then change what is about me: the first paragraph of `CLAUDE.md` and `agy/GEMINI.md`, and the author
 in `claude/cloud/CLAUDE.md`. The rules expect one private notes repo per workspace at `<ws>/src/md_files`, with open work in
-`actions/` and handovers in `handover/`. Then link the files as in the tables below: each harness reads them through a
-symlink at the path it expects.
+`actions/` and handovers in `handover/`. Then tell an agent: "Set up this PC with `SETUP.md`". That file holds the commands for
+a new PC, a move, an update, Gemini and cloud sessions. The tables below show what gets linked: each harness reads the files
+through a symlink at the path it expects.
 
 ## Claude Code
 
@@ -83,9 +84,7 @@ The second account reads its own folder, so it needs the links in the table in `
   At 300K tokens of context it stops a session the same way, also in the middle of a turn. Carrying on there leads to a
   compaction, so start a fresh session with the message Claude gives you.
 
-`apply_settings.py` doesn't add the hooks. Put this in both accounts' `settings.json` by hand, under both
-`UserPromptSubmit` and `Stop`:
-`[ -f "$HOME/.claude/hooks/handover_guard.py" ] && python3 "$HOME/.claude/hooks/handover_guard.py" || echo '{}'`
+`apply_settings.py` doesn't add the handover hook: step 6 of case A in `SETUP.md` does.
 
 ## Amend, rebase and reset
 
@@ -101,8 +100,7 @@ They don't read this PC's `~/.claude`. `claude/cloud/setup.sh` copies this repo 
 same `CLAUDE.md`, skills, agents and usage guard as the PC. `claude/cloud/CLAUDE.md` holds the rules that differ there, and
 `claude/cloud/settings.json` the settings.
 
-- **Install, once per account:** paste `setup.sh` into the cloud environment, under Setup script. Paste it again only when
-  that file changes. It applies to new sessions only.
+- **Install, once per account:** case E in `SETUP.md`. Repeat it only when `setup.sh` changes. It applies to new sessions only.
 - **Updates:** a container keeps its copy for about two days, so a pushed rule change can take that long to arrive. Any edit
   to the setup script fetches it at once.
 - **If the script can't fetch this repo,** the session gets a few basic rules and says that the others are missing.

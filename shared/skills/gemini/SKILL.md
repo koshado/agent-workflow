@@ -12,7 +12,7 @@ Follow the `feature` skill. Only the step named below changes, and only for this
 the gate, commit, merge and push. Gemini reads and edits files, nothing else.
 
 If `agy` isn't installed (cloud sessions), isn't signed in or is out of quota, say so in one line and do the step the normal
-way.
+way. If a run fails for another reason, case D of `<agent-md>/SETUP.md` tests the setup.
 
 ## Run it
 1. Make a folder `<scratchpad>/gemini-<topic>` and write `task.md` in it. Gemini knows nothing about this session, so the file

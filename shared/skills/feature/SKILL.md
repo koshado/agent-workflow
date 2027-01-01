@@ -12,8 +12,8 @@ One session does the whole change. Stop only for what needs the user.
 
 **Tiny fix:** about 100 changed lines of code or fewer (tests and docs don't count), no interface, schema, default,
 threading, vehicle motion or existing test touched, and no code that runs on a vehicle (install scripts included; if
-unsure, it does). Do the `git status` check and branch as in section 1, fix, run the tests that cover it, commit, merge
-back as in section 5, add the review log line of section 4, and report in two or three lines. Skip the other sections.
+unsure, it does). Do the `git status` check and branch as in section 1, fix, run the tests that cover it, add the
+review log line of section 4, commit, merge back as in section 5, and report in two or three lines. Skip the other sections.
 
 **Docs, comments and guides** on their own never get `diff-reviewer`, wherever they are, and need no
 build. Check them yourself. On a clean checkout that is on its base and up to date, commit them directly there and push;
@@ -70,7 +70,9 @@ otherwise use a branch or worktree as in section 1.
 - Check each BLOCKER and MAJOR in the code. Fix those that hold, everywhere the same mistake appears, and run the checks
   again. Drop the others with one line why. If the fix changed product logic, send the same reviewer the fix diff with
   `SendMessage`; don't start a third round.
-- Add one line to `<agent-md>/review_log.md`: `date | repo | tiny, normal or cross-repo | lines | findings that held`.
+- Add one line to `review_log.md` in the changed repo's root and commit it with the work (create the file if needed):
+  `date | repo | tiny, normal or cross-repo | lines | findings that held`. For a repo shared with the team, use
+  `<agent-md>/review_log.md` instead, which isn't in git.
   A tiny fix has `not reviewed` as its findings. When a bug turns up after merge, add
   `date | repo | escaped: <bug> | <what missed it>`. When the user corrects or redoes your work, add
   `date | repo | friction: <what>`.

@@ -117,35 +117,33 @@ Then do steps 2, 3, 5 and 7 of case A. They add new skills and settings and chan
 
 ## D. Set up and test Gemini
 This lets Claude hand work to Antigravity, as `shared/skills/gemini/SKILL.md` describes. Use a new folder in the scratchpad
-as `<test>`. Run each `agy` command in the background, and stop it after 5 minutes.
+as `<test>`, and `<gemini>` for `python3 <repo>/shared/scripts/gemini.py`.
 
-1. Is it there? If not, or if it asks for a sign-in later, the user installs it or runs `agy` once in a terminal to sign in.
+1. Get ready, as the skill describes. On a PC without `agy`, the user installs it and signs in with `agy login`.
    ```
-   agy --version
-   agy --help
+   <gemini> setup
    ```
-2. Compare `--help` with the command in the skill. Every option has to exist.
-3. Make a small repo and a folder outside it:
+2. Make a small repo and two task folders outside it:
    ```
-   mkdir -p <test>/repo <test>/task
+   mkdir -p <test>/repo <test>/review <test>/fix
    git -C <test>/repo init -q
    echo "def add(a, b): return a - b" > <test>/repo/calc.py
    git -C <test>/repo add calc.py
    git -C <test>/repo commit -q -m "test: add calc"
-   echo "Review calc.py. Name the bug in one sentence. Change nothing." > <test>/task/review.md
-   echo "Fix the bug in calc.py. Edit the file only, don't commit." > <test>/task/fix.md
+   echo "Review calc.py. Name the bug in one sentence. Change nothing." > <test>/review/task.md
+   echo "Fix the bug in calc.py. Edit the file only, don't commit." > <test>/fix/task.md
    ```
-4. Reviewer, run in `<test>/repo`. It passes when `response` in `review.json` names the minus sign and `git status` is clean.
+3. Reviewer, run in `<test>/repo`. It passes when the answer names the minus sign and `git status` is clean.
    ```
-   agy --no-server --model gemini-4-neon-high --mode plan --add-dir <test>/task --output-format json --print-timeout 280s -p "Read <test>/task/review.md and do what it says." < /dev/null > <test>/review.json
+   <gemini> run review <test>/review
    ```
-5. Coder, run in `<test>/repo`. It passes when `git diff` shows `a + b` and `git log` still has one commit.
+4. Coder, run in `<test>/repo`. It passes when `git diff` shows `a + b` and `git log` still has one commit.
    ```
-   agy --no-server --model gemini-4-neon-medium --mode accept-edits --add-dir <test>/task --output-format json --print-timeout 280s -p "Read <test>/task/fix.md and do what it says." < /dev/null > <test>/fix.json
+   <gemini> run code <test>/fix
    ```
-6. If an option or model name is wrong, find the right one in `agy --help`, correct it here and in the skill, and test again.
-   Never solve a refusal with `--dangerously-skip-permissions`. Tell the user what passed, what failed and what you changed,
-   then delete `<test>`.
+5. If an option or model name is refused, find the right one in `agy --help` or `agy models`, correct it in the script, and test
+   again. Never solve a refusal with `--dangerously-skip-permissions`. Tell the user what passed, what failed and what you
+   changed, then delete `<test>`.
 
 ## E. Set up cloud sessions
 Once per Claude account, in a cloud session of that account:
@@ -158,4 +156,6 @@ Once per Claude account, in a cloud session of that account:
 A session that was started before the script was saved never gets it: it runs without these rules and without the usage
 guard. Push its work and carry on in a new session.
 
-`agy` isn't available there, so the Gemini option works only on a PC.
+**Gemini there** needs these sites in the environment's allowed hosts, once per account. Propose them with `update_environment`:
+`antigravity.google` and `antigravity-cli-auto-updater-974169037036.us-central1.run.app`. It also uses `storage.googleapis.com`
+and Google's sign-in, which the default network already allowed on 2027-01-01. Then follow "Get ready" in the `gemini` skill.

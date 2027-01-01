@@ -11,25 +11,37 @@ description: >
 Follow the `feature` skill. Only the step named below changes, and only for this task. You stay in charge: you branch, run
 the gate, commit, merge and push. Gemini reads and edits files, nothing else.
 
-If `agy` isn't installed (cloud sessions), isn't signed in or is out of quota, say so in one line and do the step the normal
-way. If a run fails for another reason, case D of `<agent-md>/SETUP.md` tests the setup.
+It works on the PC and in cloud sessions (phone). `<gemini>` below is `python3 <agent-md>/shared/scripts/gemini.py`, where
+`<agent-md>` is `readlink -f ~/.claude/agent-md` in a cloud session.
+
+## Get ready
+Run `<gemini> setup`. It changes nothing when all is there.
+- **"Ready."**: go on.
+- **"not signed in", in a cloud session:** `<gemini> login` prints a Google link. Give it to the user as a tappable link and
+  ask for the code. Keep the container awake meanwhile with a background `sleep 7000`, or the link dies. Then
+  `<gemini> login '<code>'`. Each new container needs this once.
+- **"not signed in", on a PC:** the user runs `agy login` in a terminal.
+- **A site is blocked:** case E of `<agent-md>/SETUP.md` lists the sites.
+- **Still not ready, or out of quota** (`agy usage`): say so in one line and do the step the normal way.
 
 ## Run it
 1. Make a folder `<scratchpad>/gemini-<topic>` and write `task.md` in it. Gemini knows nothing about this session, so the file
-   holds everything it needs.
-2. Run this from the repo or worktree, in the background:
+   holds everything it needs. Quote the user's request word for word. Leave out who wrote the code and what you think of it.
+2. Run this from the repo or worktree, in the background. Name each command that Gemini may run, such as the tests:
    ```
-   agy --no-server --model <model> --mode <mode> --add-dir <folder> --output-format json --print-timeout 1800s -p "Read <folder>/task.md and do what it says." < /dev/null > <folder>/answer.json
+   <gemini> run review <folder> --allow "python3 -m pytest"
+   <gemini> run code <folder> --allow "python3 -m pytest"
    ```
-3. Read `response` in `answer.json`. Keep `conversation_id`: the same command with `--conversation <id>` asks a follow-up.
+3. It prints the answer, the model and the conversation. `--conversation <id>` asks a follow-up in the same task. A new task
+   always starts a new conversation.
 
-- An empty answer, a timeout or a refused tool is a failed run, not an approval. Try once more, then do the step the normal
-  way and tell the user.
-- If `agy` refuses an option, look at `agy --help`. Never add `--dangerously-skip-permissions`.
+- Commit before a review. The run ends with an error on an empty answer, a timeout or a review that changed tracked files. It
+  prints `REFUSED` when Gemini tried a command it may not use. All of these are failed runs, not an approval. Try once more,
+  then do the step the normal way and tell the user.
+- Never add `--dangerously-skip-permissions`.
 
 ## "Gemini reviews"
-Replaces `diff-reviewer` in section 4 of `feature`. Mode `plan`, model `gemini-4-neon-high` (`gemini-4-neon-medium` if that name
-is refused).
+Replaces `diff-reviewer` in section 4 of `feature`. Use `run review`.
 
 - Copy `diff-reviewer.md` from `~/.claude/agents/`, `CODING_RULES.md` and the diff into the folder. `task.md` says to review as
   `diff-reviewer.md` describes, and holds what section 4 gives a reviewer. Leave out your opinion of the code.
@@ -39,7 +51,7 @@ is refused).
   what goes wrong. Check each finding before you act on it.
 
 ## "Gemini codes"
-Replaces the writing in section 2 of `feature`. Mode `accept-edits`, model `gemini-4-neon-medium`.
+Replaces the writing in section 2 of `feature`. Use `run code`.
 
 - You do section 1. `task.md` holds what counts as done, the files to start from, the interfaces that must not change and the
   tests to add. It also says: edit only files in this repo, don't change existing tests, and don't commit, switch branches

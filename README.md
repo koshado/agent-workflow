@@ -160,7 +160,8 @@ review caught at the time. My tasks come from private repos, so `evals/tasks/` i
   when real work shows a problem: a bug in `review_log.md`, the same friction twice, or a tool update that breaks
   something. Fix it with a test, hook, deny rule or script check where one can catch it, and with a sentence only where
   none can. Remove a rule that no longer changes what Claude does.
-- `review_log.md` (local, not in git) holds one line per reviewed change and one per bug found after merge.
+- Each personal repo's `review_log.md` holds one line per change and one per bug found after merge. The one in this repo
+  is local, not in git: this repo is public, and it also holds the lines for repos shared with the team.
 - `shared/skills/research/fields/` (local, not in git) holds the field guides that `research` reads, because they can contain
   unpublished results.
 - `research` and `research-auto` start only when you type `/research` or `/research-auto`.

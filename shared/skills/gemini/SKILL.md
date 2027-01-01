@@ -35,8 +35,9 @@ Run `<gemini> setup`. It changes nothing when all is there.
 3. It prints the answer, the model and the conversation. `--conversation <id>` asks a follow-up in the same task. A new task
    always starts a new conversation.
 
-- It exits with an error on an empty answer or a timeout, and prints `REFUSED` when Gemini tried a command it may not use. Both
-  are failed runs, not an approval. Try once more, then do the step the normal way and tell the user.
+- Commit before a review. The run ends with an error on an empty answer, a timeout or a review that changed tracked files. It
+  prints `REFUSED` when Gemini tried a command it may not use. All of these are failed runs, not an approval. Try once more,
+  then do the step the normal way and tell the user.
 - Never add `--dangerously-skip-permissions`.
 
 ## "Gemini reviews"

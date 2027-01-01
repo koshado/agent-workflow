@@ -14,6 +14,7 @@ REPO = Path(__file__).resolve().parents[2]
 INSTALLER = "https://antigravity.google/cli/install.sh"
 SCREEN = "agy-login"
 READ_COMMANDS = ("git diff", "git log", "git show", "git status", "ls")
+RUN_LIMIT_S = 1800
 KINDS = {"review": ("plan", "gemini-4-neon-high"), "code": ("accept-edits", "gemini-4-neon-medium")}
 
 
@@ -27,8 +28,8 @@ def in_cloud():
 
 def agy():
     """Path of the program, or None."""
-    own = Path.home() / ".local/bin/agy"
-    return shutil.which("agy") or (str(own) if own.exists() else None)
+    folders = [os.environ.get("PATH", ""), str(Path.home() / ".local/bin"), str(Path.home() / ".gemini/bin")]
+    return shutil.which("agy", path=os.pathsep.join(folders))
 
 
 def call(*args, **options):
@@ -37,7 +38,16 @@ def call(*args, **options):
     if in_cloud():
         env["AGY_CLI_FORCE_FILE_TOKEN_STORAGE"] = "1"  # a container has no keyring
     options.setdefault("stdin", subprocess.DEVNULL)
-    return subprocess.run(list(args), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", **options)
+    options.setdefault("timeout", 300)
+    try:
+        return subprocess.run(list(args), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", **options)
+    except subprocess.TimeoutExpired:
+        raise Failed("%s did not stop within %d seconds." % (args[0], options["timeout"]))
+
+
+def tracked_state():
+    """The commit and the uncommitted changes to tracked files of the current repo."""
+    return call("git", "rev-parse", "HEAD").stdout, call("git", "diff", "--binary", "HEAD").stdout
 
 
 def signed_in():
@@ -121,12 +131,15 @@ def run(folder, kind, allow, model, conversation):
     prompt = ("Read %s/task.md with your file tool and do what it says. Read, search and edit with your file tools. In the shell only these "
               "commands work, one at a time, without pipes or cd: %s. Anything else ends this run.") % (folder, ", ".join(commands))
     args = [agy(), "--no-server", "--model", model or usual, "--mode", mode, "--add-dir", str(folder), "--settings", json.dumps(settings),
-            "--output-format", "json", "--print-timeout", "1800s"]
+            "--output-format", "json", "--print-timeout", "%ds" % RUN_LIMIT_S]
     if conversation:
         args += ["--conversation", conversation]
-    done = call(*(args + ["-p", prompt]))
+    before = tracked_state()
+    done = call(*(args + ["-p", prompt]), timeout=RUN_LIMIT_S + 60)
     number = len(list(folder.glob("answer-*.json"))) + 1
     (folder / ("answer-%d.json" % number)).write_text(done.stdout, encoding="utf-8")
+    if kind == "review" and tracked_state() != before:
+        raise Failed("The review changed files in this repo. Look at `git status` and `git log` before you go on.")
     try:
         answer = json.loads(done.stdout)
     except ValueError:

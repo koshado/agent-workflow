@@ -75,6 +75,22 @@ def check_pc(home):
     return found
 
 
+def check_cloud_age(root):
+    """One NOTE line when the shallow cloud copy is not at its remote's newest main."""
+    git = ["git", "-C", str(root)]
+    opts = dict(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                universal_newlines=True, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"), timeout=15)
+    try:
+        head = subprocess.run(git + ["log", "-1", "--format=%H %cs"], **opts).stdout.split()
+        remote = subprocess.run(git + ["ls-remote", "origin", "refs/heads/main"], **opts).stdout.split() if len(head) == 2 else []
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    if not remote or remote[0] == head[0]:
+        return []
+    return [("NOTE", "this copy of the rules is from %s, not the newest main: "
+                     "editing the setup script or a new session after about two days brings the new rules" % head[1])]
+
+
 def check_cloud(home):
     """Check what setup.sh installs in a cloud session."""
     folder = home / ".claude"
@@ -86,6 +102,7 @@ def check_cloud(home):
     live = read_json(folder / "settings.json")
     same = all(live.get(key) == value for key, value in json.loads(text).items())
     found.append(("OK", "settings") if same else ("FIX", "settings are old: case E"))
+    found += check_cloud_age(root)
     return found
 
 

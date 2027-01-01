@@ -14,8 +14,9 @@ You only start the script and report. Don't code, review, or add your own view o
    python3 <agent-md>/shared/scripts/partner.py start <scratchpad>/<topic> --repo <checkout> --base <branch> --task <file> --first claude
    ```
    `--first gemini` lets Gemini code. `--existing <from>..<to>` reviews a change that is already on the base. If the set stops because it
-   needs the user, ask them and pass their words on with `go <work> --say "<words>"`. In a cloud session, first push the coder's branch and
-   give them `log.md` as a file, because the container can vanish while you wait.
+   needs the user, ask them and pass their words on with `go <work> --say "<words>"`. In a cloud session, the
+   script pushes the coder's branch whenever a set stops. Give the user `log.md` as a file then, because the container can vanish. If a
+   stop has no clear reason, run `go` once more.
 3. Give the user the result and the log. Without agreement after 4 rounds, show both views and let the user decide. If Gemini is
    out of quota or not signed in, say so and offer the normal way.
 4. The script commits the log only in a trial, and only to a project that has a `partner_log/` folder, such as agent-workflow. Never add
@@ -25,6 +26,10 @@ You only start the script and report. Don't code, review, or add your own view o
 
 **Trial:** use the other order for each next task, and try both orders on each kind of work (C++, Python, web, ML, design).
 **Normal work, after the conclusion:** add `--fast`, with the better order. It stops after code, review and fix.
+
+## Both
+If your clone has its own `CLAUDE.md` or `AGENTS.md`, read it first: it may not load by itself. The usage guard is off in your turns on purpose, so
+ignore a check that calls it missing.
 
 ## Coder
 - First turn: follow `feature`, sections 1 to 3, on a new branch in your clone. Commit, don't push. Reply with what counts as done, the

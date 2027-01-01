@@ -10,7 +10,7 @@ import time
 from datetime import date
 from pathlib import Path
 
-from gemini import REPO, Failed, agy, call, signed_in
+from gemini import REPO, Failed, agy, call, in_cloud, signed_in
 
 PAGE = REPO / "shared/skills/gemini/partner.md"
 TURN_LIMIT_S = 1800
@@ -37,8 +37,8 @@ def other(name):
 
 
 def ask(name, work, prompt, model, conversation, allow):
-    """Give one prompt to a fresh or continued agent in its own clone. Return its text, conversation and cost.
-    `allow` names the commands that Gemini may run without asking."""
+    """Give one prompt to a fresh or continued agent in its own clone. Return its text, conversation and that
+    conversation's cost so far. `allow` names the commands that Gemini may run without asking."""
     program = shutil.which("claude") if name == "claude" else agy()
     if not program:
         raise Failed("%s is not installed" % name)
@@ -101,7 +101,9 @@ class Set:
                     self.save()
                     raise Failed("Stopped. Run `go %s` to continue." % self.work)
         s["seconds"] += time.time() - started
-        s["claude_usd"] += cost
+        known = s.setdefault("costs", {})
+        s["claude_usd"] += cost - known.get(talk, 0)
+        known[s["talks"][name]] = cost
         return name, text
 
     def add(self, role, job):
@@ -175,6 +177,21 @@ class Set:
         return bool(turns) and turns[-1]["role"] == "reviewer" and last_line(turns[-1]["text"]) == VERDICTS[0]
 
     def go(self):
+        """Run the set. If it stops in a cloud session, push the coder's branch, because the container can vanish."""
+        try:
+            self.run()
+        except Failed:
+            clone = self.work / self.state["first"]
+            base = self.state["base"]
+            refs = [b for b in git(clone, "for-each-ref", "--format=%(refname:short)", "refs/heads").split() if b != base]
+            if git(clone, "rev-parse", "--abbrev-ref", "HEAD") in (base, "HEAD") and not git(clone, "branch", "-r", "--contains", "HEAD"):
+                refs.append("HEAD:refs/heads/feat/%s-unfinished" % self.work.name)
+            if in_cloud() and refs:
+                failed = call("git", "-C", str(clone), "push", "-q", "origin", *refs).returncode
+                print(("Could not push %s." if failed else "Pushed %s. Delete it from the remote after the merge.") % ", ".join(refs))
+            raise
+
+    def run(self):
         """Run turns until both agree, or in fast mode until the coder has answered the review. Then merge."""
         s = self.state
         while not self.agreed():

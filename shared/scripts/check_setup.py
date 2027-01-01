@@ -22,9 +22,9 @@ def read_json(path):
 
 def check_links(folder, root, step):
     """Compare the links of one Claude account with the files of the checkout `root`."""
-    links = {"skills/" + p.name: p for p in (REPO / "shared/skills").iterdir() if p.is_dir()}
-    links.update({"agents/" + p.name: p for p in (REPO / "claude/agents").glob("*.md")})
-    return compare(folder, {name: root / path.relative_to(REPO) for name, path in links.items()}, step)
+    links = {"skills/" + p.name: p for p in (root / "shared/skills").iterdir() if p.is_dir()}
+    links.update({"agents/" + p.name: p for p in (root / "claude/agents").glob("*.md")})
+    return compare(folder, links, step)
 
 
 def compare(folder, links, step):
@@ -98,9 +98,9 @@ def check_cloud(home):
     if not root.is_dir():
         return [("FIX", "the setup script has not run here: case E")]
     found = check_links(folder, root, "case E")
-    text = (REPO / "claude/cloud/settings.json").read_text(encoding="utf-8").replace("@HOME@", str(home))
+    ours = json.loads(json.dumps(read_json(root / "claude/cloud/settings.json")).replace("@HOME@", str(home)))
     live = read_json(folder / "settings.json")
-    same = all(live.get(key) == value for key, value in json.loads(text).items())
+    same = all(live.get(key) == value for key, value in ours.items())
     found.append(("OK", "settings") if same else ("FIX", "settings are old: case E"))
     found += check_cloud_age(root)
     return found

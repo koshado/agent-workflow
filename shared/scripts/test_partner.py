@@ -225,6 +225,28 @@ class PartnerTests(unittest.TestCase):
         allowed = [json.loads(a[a.index("--settings") + 1])["permissions"]["allow"] for a in turns]
         self.assertEqual(allowed, [[], ["command(git push origin main)"]])
 
+    def test_a_conversations_cost_counts_once(self):
+        self.run_set("claude", "--fast", reviews=["A fault.\nI do not agree yet"])
+        one = Set(self.box / "set")
+        one.state.update(talks={}, costs={}, claude_usd=0)
+        for total, talk in ((1, "a"), (3, "a"), (2, "b")):
+            with mock.patch("partner.ask", return_value=("Done", talk, total)):
+                if talk == "b":
+                    one.state["talks"] = {}
+                one.turn("coder", "Work.")
+        self.assertEqual(one.state["claude_usd"], 5)
+
+    def test_a_stop_in_the_cloud_saves_the_coders_branch_on_the_remote(self):
+        for cloud, heads in (("true", ["feat/set-unfinished", "feat/x", "main"]), ("false", ["main"])):
+            with self.subTest(cloud=cloud), mock.patch.dict(os.environ, CLAUDE_CODE_REMOTE=cloud):
+                self.setUp()
+                self.assertRaises(SystemExit, self.run_set, "claude", reviews=["Looks fine."])
+                sh("git", "-C", str(self.box / "set/claude"), "switch", "-q", "-c", "feat/x")
+                with mock.patch("builtins.print"):
+                    (self.box / "plan.json").write_text(json.dumps({"reviews": ["Looks fine."]}))
+                    self.assertRaises(Failed, Set(self.box / "set").go)
+                self.assertEqual(sh("git", "-C", str(self.box / "origin"), "for-each-ref", "--format=%(refname:short)").split(), heads)
+
     def test_an_existing_change_goes_straight_to_the_reviewer(self):
         self.run_set("claude", "--existing", "HEAD..HEAD", reviews=["I agree"])
         self.assertEqual(self.calls()[0], "agy")

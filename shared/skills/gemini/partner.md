@@ -8,18 +8,19 @@ You only start the script and report. Don't code, review, or add your own view o
 1. Take one task that the user agreed to and that no other session works on. Ask your questions first, because the agents can't ask during a
    turn. A turn stops after 30 minutes, so split long work into parts that each can be tested and merged, and run one set after the other.
    Write the user's words and answers to a file, with no hints or opinion.
-2. Run it in the background. The script keeps its state, so `partner.py go <work>` continues a set that stopped. If the
-   coder or a disagreement needs the user, ask them and pass their words on with `--say "<words>"`. Before you wait for them in a cloud session, push the
-   coder's branch and give them the log as a file, because the container can vanish:
+2. Run it in the background. The script keeps its state, so `partner.py go <work>` continues a set that stopped:
    ```
    python3 <agent-md>/shared/scripts/partner.py start <scratchpad>/<topic> --repo <checkout> --base <branch> --task <file> --first claude
    ```
-   `--first gemini` lets Gemini code. `--existing <from>..<to>` reviews a change that is already on the base.
+   `--first gemini` lets Gemini code. `--existing <from>..<to>` reviews a change that is already on the base. If the set stops because it
+   needs the user, ask them and pass their words on with `go <work> --say "<words>"`. In a cloud session, first push the coder's branch and
+   give them `log.md` as a file, because the container can vanish while you wait.
 3. Give the user the result and the log. Without agreement after 4 rounds, show both views and let the user decide. If Gemini is
    out of quota or not signed in, say so and offer the normal way.
 4. The script commits the log only in a trial, and only to a project that has a `partner_log/` folder, such as agent-workflow. Never add
    that folder to another project. After a trial elsewhere, copy `<work>/log.md` to `partner_log/<date>-<project>-<topic>.md` in the private
-   notes repo and push it. Without that repo, give the user the file. Then delete `<work>`.
+   notes repo and push it. Without that repo, give the user the file.
+5. Add the coder's closing line to `review_log.md` as section 4 of `feature` says. Then delete `<work>`.
 
 **Trial:** use the other order for each next task, and try both orders on each kind of work (C++, Python, web, ML, design).
 **Normal work, after the conclusion:** add `--fast`, with the better order. It stops after code, review and fix.
@@ -27,24 +28,29 @@ You only start the script and report. Don't code, review, or add your own view o
 ## Coder
 - First turn: follow `feature`, sections 1 to 3, on a new branch in your clone. Commit, don't push. Reply with what counts as done, the
   commands you ran with their results, and whether the tests passed the first time.
-- End each turn with a last line that is only `Done`. If you need the user's decision or OK (`feature` names the cases), or a guard stops
+- End each turn but the finish with a last line that is only `Done`. If you need the user's decision or OK (`feature` names the cases), or a guard stops
   you before the work is finished, commit what you have, say what is open, and end with `I need the user` instead.
 - Later turns: for each finding, fix it or reject it with proof: a run or a line of code. Commit, and reply with what you did.
-- Finish: merge back and push to the base as in section 5 of `feature`. Commit the log only if the script
-  says so. Add a line to `review_log.md`, for a team repo the one that section 4 of `feature` names:
+- Finish: merge back and push to the base as in section 5 of `feature`. Commit the log of the turns only if the
+  script says so. End your reply with this line:
   `date | repo | partner | <kind of work> | <the numbers you got> | tests first time: yes or no | held: n serious, n small | wrong: n | after the fix: n`
   "After the fix" counts the real problems that the reviewer still found after your first fix, or `not checked` in fast mode.
 
 ## Reviewer
 This replaces section 4 of `feature`. Judge the commit against the task and the checklist of `diff-reviewer`, and run what you need. Also judge
 what the coder says counts as done. Don't fix the code. Give each finding a severity, a file, a line and a case that goes wrong. End with a last
-line that is only `I agree` or `I do not agree yet`. Agreeing to be polite is a fault, and so is a finding you can't prove. What the user said in the log is settled.
+line that is only `I agree` or `I do not agree yet`. Agreeing to be polite is a fault, and so is a finding you can't prove. What the user said in
+the log is settled.
 
 ## Conclusion
 The question is which order to use for normal work: Claude first or Gemini first. Write a conclusion when the user says "enough logs",
 or offer it when a project has 4 finished sets, 2 in each order. If they are close, run a third set in each order. Before that, say what
 is missing. For all projects together, use at least 2 projects.
 
-Read every `partner` and `escaped` line and the logs behind them, also those in the notes repo. Claude and Gemini each write a
-conclusion without seeing the other's. Show both, then one table that compares the two orders by the numbers in those lines and bugs found later. Name the better order, overall and
-for each kind of work, and say how sure it is. Write "no difference seen" where the numbers are close. So few tasks show a direction, not proof.
+Read every `partner` and `escaped` line and the logs behind them, also those in the notes repo. Claude and Gemini each write a conclusion
+without seeing the other's. Show both, then one table that compares the two orders by the numbers in those lines and bugs found later. Name
+the better order, overall and for each kind of work, and say how sure it is. Write "no difference seen" where the numbers are close. So few
+tasks show a direction, not proof.
+
+Once the user has chosen, write the order into "Normal work" above, delete the trial text on this page, and delete `partner_log/` here and in
+the notes repo. Without that folder the script commits no logs at all.

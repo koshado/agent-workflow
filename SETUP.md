@@ -103,7 +103,7 @@ If the user's notes hold a list for this move, its order and its extra steps win
    ```
 4. Bring over what git doesn't hold. Skip what the old folder doesn't have.
    ```
-   cp <repo>-archive/review_log.md <repo>/review_log.md
+   cat <repo>-archive/review_log.md >> <ws>/src/md_files/review_log.md
    cp -r <repo>-archive/shared/skills/research/fields <repo>/shared/skills/research/fields
    ln -sfn <repo>-archive/evals/tasks <repo>/evals/tasks
    ```

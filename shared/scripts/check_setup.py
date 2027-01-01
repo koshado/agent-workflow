@@ -77,41 +77,18 @@ def check_pc(home):
 
 def check_cloud_age(root):
     """One NOTE line when the shallow cloud copy is not at its remote's newest main."""
-    if not (root / ".git").exists():
-        return []
     git = ["git", "-C", str(root)]
-    opts = dict(
-        stdin=subprocess.DEVNULL,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.DEVNULL,
-        universal_newlines=True,
-        env=dict(os.environ, GIT_TERMINAL_PROMPT="0"),
-        timeout=15,
-    )
+    opts = dict(stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                universal_newlines=True, env=dict(os.environ, GIT_TERMINAL_PROMPT="0"), timeout=15)
     try:
-        head = subprocess.run(git + ["log", "-1", "--date=short", "--format=%H %cd"], **opts)
-        parts = head.stdout.strip().split()
-        if head.returncode != 0 or len(parts) != 2:
-            return []
-        listed = subprocess.run(git + ["ls-remote", "origin", "refs/heads/main"], **opts)
+        head = subprocess.run(git + ["log", "-1", "--format=%H %cs"], **opts).stdout.split()
+        remote = subprocess.run(git + ["ls-remote", "origin", "refs/heads/main"], **opts).stdout.split() if len(head) == 2 else []
     except (OSError, subprocess.TimeoutExpired):
         return []
-    if listed.returncode != 0:
+    if not remote or remote[0] == head[0]:
         return []
-    local, date = parts
-    remote = ""
-    for line in listed.stdout.splitlines():
-        fields = line.split()
-        if len(fields) == 2 and fields[1] == "refs/heads/main":
-            remote = fields[0]
-            break
-    if not remote or remote == local:
-        return []
-    return [(
-        "NOTE",
-        "this copy of the rules is from %s, not the newest main: "
-        "editing the setup script or a new session after about two days brings the new rules" % date,
-    )]
+    return [("NOTE", "this copy of the rules is from %s, not the newest main: "
+                     "editing the setup script or a new session after about two days brings the new rules" % head[1])]
 
 
 def check_cloud(home):

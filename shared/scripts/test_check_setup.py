@@ -129,6 +129,7 @@ class CheckSetupTests(unittest.TestCase):
             (remote / ("later%d.txt" % n)).write_text("newer\n", encoding="utf-8")
             self.git(remote, "add", "later%d.txt" % n)
             self.git(remote, "commit", "-q", "-m", "newer %d" % n, date=day)
+        self.git(remote, "checkout", "-q", "main-old")
         code, lines = self.run_check(CLAUDE_CODE_REMOTE="true")
         self.assertEqual(code, 0)
         self.assertIn("Set up correctly.", lines)

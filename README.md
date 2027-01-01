@@ -12,6 +12,9 @@ What it adds to a plain install:
 - `gemini`: say "Gemini reviews" or "Gemini codes" in a task, and Claude hands that step to Antigravity. Off otherwise.
 - `gate.py`: builds and tests a repo with one command.
 
+**Agents:** when the user points you to this repo, first run `python3 shared/scripts/check_setup.py`. It changes nothing and
+says whether this machine is set up. `SETUP.md` repairs what it finds.
+
 **To use it,** clone it, then change what is about me: the first paragraph of `CLAUDE.md` and `agy/GEMINI.md`, and the author
 in `claude/cloud/CLAUDE.md`. The rules expect one private notes repo per workspace at `<ws>/src/md_files`, with open work in
 `actions/` and handovers in `handover/`. Then tell an agent: "Set up this PC with `SETUP.md`". That file holds the commands for

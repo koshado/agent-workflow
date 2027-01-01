@@ -1,0 +1,212 @@
+#!/usr/bin/env python3
+"""Let Claude and Gemini code and review for each other. This script passes the turns, so neither leads the other."""
+from __future__ import annotations
+
+import argparse
+import json
+import shutil
+import sys
+import time
+from datetime import date
+from pathlib import Path
+
+from gemini import REPO, Failed, agy, call, signed_in
+
+PAGE = REPO / "shared/skills/gemini/partner.md"
+TURN_LIMIT_S = 1800
+MAX_ROUNDS = 4
+VERDICTS = ("I agree", "I do not agree yet")
+MODELS = {"claude": "opus", "gemini": "gemini-4-neon-medium"}
+
+
+def git(folder, *args):
+    done = call("git", "-C", str(folder), *args)
+    if done.returncode:
+        raise Failed("git %s failed: %s" % (args[0], done.stderr.strip()[-300:]))
+    return done.stdout.strip()
+
+
+def other(name):
+    return "gemini" if name == "claude" else "claude"
+
+
+def ask(name, work, prompt, model, conversation):
+    """Give one prompt to a fresh or continued agent in its own clone. Return its text, conversation and cost."""
+    program = shutil.which("claude") if name == "claude" else agy()
+    if not program:
+        raise Failed("%s is not installed" % name)
+    if name == "claude":
+        args = [program, "--model", model, "--permission-mode", "auto", "--add-dir", str(work), "--output-format", "json"]
+        args += ["--resume", conversation] if conversation else []
+    else:
+        args = [program, "--no-server", "--model", model, "--mode", "auto", "--add-dir", str(work), "--output-format", "json",
+                "--print-timeout", "%ds" % TURN_LIMIT_S]
+        args += ["--conversation", conversation] if conversation else []
+    try:
+        done = call(*(args + ["-p", prompt]), cwd=str(work / name), timeout=TURN_LIMIT_S + 60)
+        answer = json.loads(done.stdout)
+    except ValueError:
+        raise Failed("%s gave no answer: %s" % (name, (done.stdout + done.stderr)[-400:]))
+    text = (answer.get("result") or answer.get("response") or "").strip()
+    if done.returncode or answer.get("is_error") or answer.get("status", "SUCCESS") != "SUCCESS" or not text:
+        raise Failed("%s failed: %s" % (name, (text or done.stderr)[-400:]))
+    return text, answer.get("session_id") or answer.get("conversation_id"), answer.get("total_cost_usd") or 0
+
+
+class Set:
+    """One task from the first turn to the merge. Its state is saved after every turn."""
+
+    def __init__(self, work):
+        self.work = Path(work).resolve()
+        self.file = self.work / "state.json"
+        if not self.file.exists():
+            raise Failed("%s holds no set. Use `start`." % self.work)
+        self.state = json.loads(self.file.read_text(encoding="utf-8"))
+
+    def save(self):
+        """Write the state, and the log that both agents read, from this script's own copy."""
+        new = self.file.with_suffix(".new")
+        new.write_text(json.dumps(self.state, indent=1), encoding="utf-8")
+        new.replace(self.file)
+        (self.work / "log.md").write_text(self.log(), encoding="utf-8")
+
+    def log(self):
+        turns = ["## %d. %s, %s\n\n%s" % (t["round"], t["name"].title(), t["role"], t["text"]) for t in self.state["turns"]]
+        return "\n\n".join(["# Task\n\n" + self.state["task"]] + turns) + "\n"
+
+    def turn(self, role, job):
+        """Let one agent work, trying twice. The second try starts a fresh conversation."""
+        s = self.state
+        name = s["first"] if role == "coder" else other(s["first"])
+        prompt = ("You are %s, the %s. Read %s, then the task and all turns so far in %s/log.md. %s Your clone is the current folder. "
+                  "Your reply is saved word for word as your turn.") % (name.title(), role, PAGE, self.work, job)
+        started = time.time()
+        for attempt in (1, 2):
+            talk = s["talks"].get(name) if attempt == 1 else None
+            try:
+                text, s["talks"][name], cost = ask(name, self.work, prompt, s["models"][name], talk)
+                break
+            except Failed as reason:
+                print("%s, try %d: %s" % (name, attempt, reason), flush=True)
+                if attempt == 2:
+                    self.save()
+                    raise Failed("Stopped. Run `go %s` to continue." % self.work)
+        s["seconds"] += time.time() - started
+        s["claude_usd"] += cost
+        return name, text
+
+    def add(self, role, job):
+        name, text = self.turn(role, job)
+        turns = self.state["turns"]
+        number = 1 + sum(t["role"] == role for t in turns)
+        turns.append({"round": number, "name": name, "role": role, "text": text})
+        self.save()
+        print("round %d, %s, %s: done" % (number, name, role), flush=True)
+        return text
+
+    def code(self):
+        clone = self.work / self.state["first"]
+        first = not self.state["turns"]
+        text = self.add("coder", "Take your turn as the coder.")
+        if git(clone, "status", "--porcelain", "--untracked-files=no") or first and not git(clone, "log", "-1", "origin/%s..HEAD" % self.state["base"]):
+            self.state["turns"].pop()
+            self.save()
+            raise Failed("The coder left changes uncommitted or committed nothing. Its answer was:\n" + text[-600:])
+
+    def review(self):
+        clone = self.work / other(self.state["first"])
+        git(clone, "fetch", "-q", str(self.work / self.state["first"]), "HEAD")
+        git(clone, "checkout", "-q", "-f", "--detach", "FETCH_HEAD")
+        text = self.add("reviewer", "The coder's last commit is checked out. Take your turn as the reviewer.")
+        if text.splitlines()[-1].strip(" *.`") not in VERDICTS:
+            self.state["turns"].pop()
+            self.save()
+            raise Failed("The review did not end with a verdict. It ended with: " + text[-200:])
+
+    def agreed(self):
+        turns = self.state["turns"]
+        return bool(turns) and turns[-1]["role"] == "reviewer" and turns[-1]["text"].splitlines()[-1].strip(" *.`") == VERDICTS[0]
+
+    def go(self):
+        """Run turns until both agree, or in fast mode until the coder has answered the review. Then merge."""
+        s = self.state
+        while not self.agreed():
+            turns = s["turns"]
+            if not turns or turns[-1]["role"] == "reviewer":
+                if len(turns) >= 2 * MAX_ROUNDS:
+                    raise Failed("No agreement after %d rounds. The user decides. Read %s/log.md" % (MAX_ROUNDS, self.work))
+                self.code()
+            elif s["fast"] and len(turns) == 3:
+                break
+            else:
+                self.review()
+        self.merge()
+
+    def merge(self):
+        s = self.state
+        clone = self.work / s["first"]
+        commit = git(clone, "rev-parse", "HEAD")
+        rounds = sum(t["role"] == "reviewer" for t in s["turns"])
+        log = "partner_log/%s-%s.md" % (date.today(), self.work.name)
+        (clone / "partner_log").mkdir(exist_ok=True)
+        (clone / log).write_text(self.log(), encoding="utf-8")
+        numbers = "coder: %s | %s | rounds: %d | minutes: %d | claude: $%.2f" % (
+            s["first"].title(), "fast" if s["fast"] else "trial", rounds, round(s["seconds"] / 60), s["claude_usd"])
+        _, text = self.turn("coder", "The turns are over. Finish as the page says, into `%s`. Commit %s as it is. The numbers for the line: `%s`."
+                            % (s["base"], log, numbers))
+        git(clone, "fetch", "-q", "origin", s["base"])
+        for what, check in (("The work", ("merge-base", "--is-ancestor", commit, "FETCH_HEAD")), (log, ("cat-file", "-e", "FETCH_HEAD:" + log))):
+            if call("git", "-C", str(clone), *check).returncode:
+                raise Failed("%s is not on %s. The coder said:\n%s" % (what, s["base"], text[-800:]))
+        print("Merged into %s. %s\n\n%s\n\nLog: %s" % (s["base"], numbers, text, log))
+
+
+def start(args):
+    work = Path(args.work).resolve()
+    if (work / "state.json").exists():
+        raise Failed("%s already holds a set. Use `go`." % work)
+    if not agy() or not signed_in():
+        raise Failed("Gemini is not ready. Run gemini.py `setup`, then `login`.")
+    url, name, email = (git(args.repo, "config", key) for key in ("remote.origin.url", "user.name", "user.email"))
+    if email == "noreply@anthropic.com":
+        raise Failed("Set the user's commit name and email in %s first." % args.repo)
+    task = Path(args.task).read_text(encoding="utf-8").strip()
+    for who in MODELS:
+        git(args.repo, "clone", "-q", "-b", args.base, url, str(work / who))
+        git(work / who, "config", "user.name", name)
+        git(work / who, "config", "user.email", email)
+    turns = []
+    if args.existing:
+        git(work / args.first, "rev-parse", *args.existing.split(".."))
+        turns = [{"round": 1, "name": args.first, "role": "coder", "text": "The change exists already: `git diff %s`." % args.existing}]
+    state = {"task": task, "first": args.first, "base": args.base, "fast": args.fast, "turns": turns, "talks": {}, "seconds": 0,
+             "claude_usd": 0, "models": {"claude": args.claude_model, "gemini": args.gemini_model}}
+    (work / "state.json").write_text(json.dumps(state), encoding="utf-8")
+    one = Set(work)
+    one.save()
+    one.go()
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parts = parser.add_subparsers(dest="part", required=True)
+    new = parts.add_parser("start", help="run one task from the first turn to the merge")
+    new.add_argument("work", help="a new folder, named after the task, outside every repo")
+    new.add_argument("--repo", required=True, help="a checkout of the project, for its address and commit name")
+    new.add_argument("--base", required=True, help="branch to start from and to merge into")
+    new.add_argument("--task", required=True, help="file with the user's words")
+    new.add_argument("--first", required=True, choices=sorted(MODELS), help="who codes")
+    new.add_argument("--fast", action="store_true", help="stop after code, review and fix")
+    new.add_argument("--existing", help="commit range on the base that only needs a review, such as a1b2..c3d4")
+    new.add_argument("--claude-model", default=MODELS["claude"])
+    new.add_argument("--gemini-model", default=MODELS["gemini"])
+    parts.add_parser("go", help="continue a set that stopped").add_argument("work")
+    args = parser.parse_args()
+    try:
+        start(args) if args.part == "start" else Set(args.work).go()
+    except Failed as reason:
+        sys.exit(str(reason))
+
+
+if __name__ == "__main__":
+    main()

@@ -18,8 +18,6 @@ if sys.argv[1] == "login":
 open(os.environ["FAKE_SEEN"], "w").write(json.dumps(sys.argv[1:]))
 if "FAKE_WRITES" in os.environ:
     open(os.environ["FAKE_WRITES"], "w").write("changed")
-if "FAKE_LOG" in os.environ:
-    open(os.environ["FAKE_LOG"], os.environ["FAKE_LOG_MODE"]).write("## 1. Gemini, reviewer")
 print(os.environ["FAKE_ANSWER"])
 sys.exit(int(os.environ.get("FAKE_EXIT", "0")))
 """
@@ -98,18 +96,6 @@ class GeminiTests(unittest.TestCase):
         (self.folder / "task.md").unlink()
         self.assertRaises(Failed, run, self.folder, "review", [], None, None)
         self.assertFalse((self.folder / "seen.json").exists())
-
-    def test_a_partner_runs_without_a_command_list_and_must_add_its_turn(self):
-        log = self.folder / "log.md"
-        log.write_text("## 1. Claude")
-        self.assertRaises(Failed, run, self.folder, "partner", [], None, None)
-        with mock.patch.dict(os.environ, FAKE_LOG=str(log), FAKE_LOG_MODE="a"):
-            run(self.folder, "partner", [], None, None)
-        seen = self.seen()
-        self.assertEqual((seen["--mode"], json.loads(seen["--settings"])), ("auto", {}))
-        with mock.patch.dict(os.environ, FAKE_LOG=str(log), FAKE_LOG_MODE="w"):
-            log.write_text("## 1. Claude")
-            self.assertRaises(Failed, run, self.folder, "partner", [], None, None)
 
 
 if __name__ == "__main__":

@@ -15,9 +15,7 @@ INSTALLER = "https://antigravity.google/cli/install.sh"
 SCREEN = "agy-login"
 READ_COMMANDS = ("git diff", "git log", "git show", "git status", "ls")
 RUN_LIMIT_S = 1800
-KINDS = {"review": ("plan", "gemini-4-neon-high"), "code": ("accept-edits", "gemini-4-neon-medium"),
-         "partner": ("auto", "gemini-4-neon-medium")}
-PARTNER = REPO / "shared/skills/gemini/partner.md"
+KINDS = {"review": ("plan", "gemini-4-neon-high"), "code": ("accept-edits", "gemini-4-neon-medium")}
 
 
 class Failed(Exception):
@@ -132,11 +130,6 @@ def run(folder, kind, allow, model, conversation):
     settings = {"permissions": {"allow": ["command(%s)" % c for c in commands] + ["read_file(%s)" % path for path in readable]}}
     prompt = ("Read %s/task.md with your file tool and do what it says. Read, search and edit with your file tools. In the shell only these "
               "commands work, one at a time, without pipes or cd: %s. Anything else ends this run.") % (folder, ", ".join(commands))
-    log = folder / "log.md"
-    turns = log.read_bytes() if log.exists() else b""
-    if kind == "partner":
-        settings = {}
-        prompt = "You are Gemini in %s. Read that page, then task.md and log.md in %s, and take your next turn." % (PARTNER, folder)
     args = [agy(), "--no-server", "--model", model or usual, "--mode", mode, "--add-dir", str(folder), "--settings", json.dumps(settings),
             "--output-format", "json", "--print-timeout", "%ds" % RUN_LIMIT_S]
     if conversation:
@@ -149,9 +142,6 @@ def run(folder, kind, allow, model, conversation):
     (folder / ("answer-%d.json" % number)).write_text(done.stdout, encoding="utf-8", errors="surrogateescape")
     if kind == "review" and tracked_state() != before:
         raise Failed("The review changed files in this repo. Look at `git status` and `git log` before you go on.")
-    after = log.read_bytes() if log.exists() else b""
-    if kind == "partner" and (len(after) <= len(turns) or not after.startswith(turns)):
-        raise Failed("Gemini added no turn to log.md, or changed an earlier one.\n" + done.stdout[-600:])
     try:
         answer = json.loads(done.stdout)
     except ValueError:

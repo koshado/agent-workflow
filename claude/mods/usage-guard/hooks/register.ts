@@ -7,9 +7,12 @@ const WINDOWS: Record<string, { name: string; noAgentsAt: number; stopAt: number
   seven_day: { name: 'weekly', noAgentsAt: 95, stopAt: 97, lastStopAt: 99 },
 }
 const HANDOVER_CALLS = 20
+const CALLS_PER_MESSAGE = 5
 const CONTEXT_LIMIT = 300_000
+const CONTEXT_SHARE = 0.75
 const REPORT_TOOLS = ['SubagentHandback', 'SendMessage', 'StructuredOutput']
 const NOTES_TOOLS = ['Read', 'Write', 'Edit']
+const NEW_SESSION_TOOL = 'mcp__claude-code-remote__create_session'
 const NOT_THE_USER = [
   'task-notification', 'scheduled-trigger', 'peer', 'peer-send-message', 'projects-relay', 'channel', 'coordinator',
   'observer', 'observer-activity', 'auto-continuation', 'plugin',
@@ -32,8 +35,9 @@ const read = ({ context, rateLimits }: SessionUsage): Reading[] => {
     return [first, { ...first, kind: `${kind}_last`, noAgentsAt: window.lastStopAt, stopAt: window.lastStopAt }]
   })
   const tokens = context.tokens ?? 0
-  const text = `the context is at ${Math.floor(tokens / 1000)}K tokens and will soon be compacted`
-  return [...readings, { kind: 'context', used: tokens, noAgentsAt: CONTEXT_LIMIT, stopAt: CONTEXT_LIMIT, text }]
+  const limit = Math.min(CONTEXT_LIMIT, (context.window || Infinity) * CONTEXT_SHARE)
+  const text = `the context is full at ${Math.floor(tokens / 1000)}K tokens, and this session can't carry on`
+  return [...readings, { kind: 'context', used: tokens, noAgentsAt: limit, stopAt: limit, text }]
 }
 
 const log = async ($: EngineInterface, event: string, detail: Record<string, unknown> = {}) => {
@@ -119,7 +123,7 @@ export const register: Register = on => {
     if (!stop) return next(e)
     const path = 'file_path' in e && typeof e.file_path === 'string' ? e.file_path : ''
     if (e.tool === 'Write' && path.includes('/handover/')) await log($, 'handover written')
-    if (NOTES_TOOLS.includes(e.tool) && path.includes('/md_files/')) return next(e)
+    if (e.tool === NEW_SESSION_TOOL || (NOTES_TOOLS.includes(e.tool) && path.includes('/md_files/'))) return next(e)
     stop.calls += 1
     if (stop.calls <= HANDOVER_CALLS) return next(e)
     if (stop.calls === HANDOVER_CALLS + 1) await log($, 'session stopped')
@@ -143,16 +147,32 @@ export const register: Register = on => {
   })
 
   on('prompt.submit', async ($, e, next) => {
+    reached(read(await $.session.usage()), 'stopAt')
     const isNewTurnByUser = e.turnId === undefined && e.isMeta !== true && !NOT_THE_USER.includes(e.origin.kind)
     if (isNewTurnByUser && openStop(read(await $.session.usage()))) await log($, 'user carried on')
     if (isNewTurnByUser) {
       stoppedAgents.clear()
-      for (const stop of stops.values()) stop.isResumed = true
+      for (const [kind, stop] of stops) if (kind !== 'context') stops.set(kind, { ...stop, isResumed: true })
+      const full = stops.get('context')
+      if (full) {
+        full.calls = Math.min(full.calls, HANDOVER_CALLS - CALLS_PER_MESSAGE)
+        const reminder =
+          'Usage guard: the context is full, and a new message does not lift that. Begin your reply by telling the user that ' +
+          `this session is full and giving the link or the message for the new one. You have ${CALLS_PER_MESSAGE} tool calls, ` +
+          'only to commit, push and hand over.'
+        return next({ ...e, context: [...(e.context ?? []), reminder] })
+      }
     }
     if (!NOT_THE_USER.includes(e.origin.kind)) return next(e)
     const limit = firstStop(read(await $.session.usage()))
     if (!limit) return next(e)
     return next({ ...e, context: [...(e.context ?? []), await askForHandover($, limit)] })
+  })
+
+  on('session.compact', async ($, e, next) => {
+    if (e.agentId !== undefined || (e.trigger !== 'auto' && e.trigger !== 'precompute')) return next(e)
+    if (e.trigger === 'auto') await log($, 'compaction refused')
+    return { skip: 'usage guard: hand over to a new session instead. /compact still works.' }
   })
 
   on('session.start', async ($, e, next) => {

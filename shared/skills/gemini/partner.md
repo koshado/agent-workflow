@@ -15,8 +15,8 @@ You only start the script and report. Don't code, review, or add your own view o
    ```
    `--first gemini` lets Gemini code. `--existing <from>..<to>` reviews a change that is already on the base. If the set stops because it
    needs the user, ask them and pass their words on with `go <work> --say "<words>"`. In a cloud session, the
-   script pushes the coder's branch whenever a set stops. Give the user `log.md` as a file then, because the container can vanish. If an
-   answer in the output starts with "Idle", run `go` again.
+   script pushes the coder's branch whenever a set stops. Give the user `log.md` as a file then, because the container can vanish. If a
+   stop has no clear reason, run `go` once more.
 3. Give the user the result and the log. Without agreement after 4 rounds, show both views and let the user decide. If Gemini is
    out of quota or not signed in, say so and offer the normal way.
 4. The script commits the log only in a trial, and only to a project that has a `partner_log/` folder, such as agent-workflow. Never add

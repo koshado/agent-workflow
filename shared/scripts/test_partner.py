@@ -237,7 +237,7 @@ class PartnerTests(unittest.TestCase):
         self.assertEqual(one.state["claude_usd"], 5)
 
     def test_a_stop_in_the_cloud_saves_the_coders_branch_on_the_remote(self):
-        for cloud, heads in (("true", ["feat/x", "main"]), ("false", ["main"])):
+        for cloud, heads in (("true", ["feat/set-unfinished", "feat/x", "main"]), ("false", ["main"])):
             with self.subTest(cloud=cloud), mock.patch.dict(os.environ, CLAUDE_CODE_REMOTE=cloud):
                 self.setUp()
                 self.assertRaises(SystemExit, self.run_set, "claude", reviews=["Looks fine."])

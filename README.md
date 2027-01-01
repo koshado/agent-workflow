@@ -38,7 +38,7 @@ Read by path, not linked: `guides/CODING_RULES.md` (coding rules from past mista
 
 | File in the notes repo | How it joins |
 |---|---|
-| `workspaces/<ws>/AGENTS.md`: a workspace's own rules, its gate and which repos depend on which | linked from `<ws>/src/AGENTS.md`, imported by a one-line `CLAUDE.md` beside it |
+| `workspaces/<ws>/AGENTS.md`: a workspace's own rules, its gate and which repos depend on which | linked from `<ws>/src/AGENTS.md`, which both agents read |
 | `claude/settings.json`: settings that name hosts or projects | linked as `claude/settings.private.json` (not in git); `apply_settings.py` merges it |
 | `private_words.txt`: one pattern per line that must never be published | `git config gate.privateWords <path>` in this repo |
 

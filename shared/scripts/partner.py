@@ -182,10 +182,13 @@ class Set:
             self.run()
         except Failed:
             clone = self.work / self.state["first"]
-            branches = [b for b in git(clone, "for-each-ref", "--format=%(refname:short)", "refs/heads").split() if b != self.state["base"]]
-            if in_cloud() and branches:
-                done = call("git", "-C", str(clone), "push", "-q", "origin", *branches)
-                print("%s %s. Delete it from the remote after the merge." % ("Could not push" if done.returncode else "Pushed", ", ".join(branches)))
+            base = self.state["base"]
+            refs = [b for b in git(clone, "for-each-ref", "--format=%(refname:short)", "refs/heads").split() if b != base]
+            if git(clone, "rev-parse", "--abbrev-ref", "HEAD") in (base, "HEAD") and not git(clone, "branch", "-r", "--contains", "HEAD"):
+                refs.append("HEAD:refs/heads/feat/%s-unfinished" % self.work.name)
+            if in_cloud() and refs:
+                failed = call("git", "-C", str(clone), "push", "-q", "origin", *refs).returncode
+                print(("Could not push %s." if failed else "Pushed %s. Delete it from the remote after the merge.") % ", ".join(refs))
             raise
 
     def run(self):

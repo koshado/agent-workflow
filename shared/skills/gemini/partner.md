@@ -18,7 +18,10 @@ You only start the script and report. Don't code, review, or add your own view o
    script pushes the coder's branch whenever a set stops. Give the user `log.md` as a file then, because the container can vanish. If a
    stop has no clear reason, run `go` once more.
 3. Give the user the result and the log. Without agreement after 4 rounds, show both views and let the user decide. If Gemini is
-   out of quota or not signed in, say so and offer the normal way.
+   out of quota before the start, or not signed in, say so and work alone. If it runs out during a set and resets within an hour, wait and
+   run `go`. Otherwise finish the set alone: commit what is still uncommitted in the coder's clone (`<work>/claude` or `<work>/gemini`), fetch
+   its branch into your checkout and go on with `feature`, review included. Add "finished by Claude" to the log line, because such a set
+   doesn't count in the trial.
 4. The script commits the log only in a trial, and only to a project that has a `partner_log/` folder, such as agent-workflow. Never add
    that folder to another project. After a trial elsewhere, copy `<work>/log.md` to `partner_log/<date>-<project>-<topic>.md` in the private
    notes repo and push it. Without that repo, give the user the file.

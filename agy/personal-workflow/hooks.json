@@ -1,0 +1,32 @@
+{
+  "command-guard": {
+    "PreToolUse": [
+      {
+        "matcher": "run_command",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -f ./hooks/command_guard.py ] && python3 ./hooks/command_guard.py || echo '{\"decision\":\"allow\"}'",
+            "timeout": 5
+          }
+        ]
+      }
+    ]
+  },
+  "handover-guard": {
+    "PreInvocation": [
+      {
+        "type": "command",
+        "command": "[ -f ./hooks/handover_guard.py ] && python3 ./hooks/handover_guard.py || echo '{}'",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "[ -f ./hooks/handover_guard.py ] && python3 ./hooks/handover_guard.py || echo '{}'",
+        "timeout": 5
+      }
+    ]
+  }
+}

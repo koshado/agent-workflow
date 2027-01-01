@@ -1,0 +1,17 @@
+{
+  "autoCompactWindow": 400000,
+  "attribution": { "commit": "", "pr": "", "sessionUrl": false },
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet",
+    "CLAUDE_CODE_PLUGIN_DIRS": "@HOME@/.claude/agent-md/claude/mods/usage-guard"
+  },
+  "permissions": {
+    "ask": [
+      "Bash(git *push* --force*)",
+      "Bash(git *push* -f*)",
+      "Bash(git *push* +*)",
+      "Bash(git *push* --delete*)",
+      "Bash(git *push* --mirror*)"
+    ]
+  }
+}

@@ -1,0 +1,19 @@
+{
+  "quick": [
+    "python3 -m unittest discover -s claude",
+    "python3 -m unittest discover -s shared/hooks",
+    "python3 -m unittest discover -s shared/scripts",
+    "python3 -m unittest discover -s shared/skills/no-ai-slop/scripts",
+    "python3 -m unittest discover -s agy/personal-workflow/hooks",
+    {
+      "run": "claude plugin test claude/mods/usage-guard",
+      "needs": "claude"
+    }
+  ],
+  "full": [
+    {
+      "run": "python3 -m unittest discover -s evals",
+      "needs": "bwrap"
+    }
+  ]
+}

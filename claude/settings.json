@@ -1,0 +1,41 @@
+{
+  "autoCompactWindow": 400000,
+  "autoMemoryEnabled": false,
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
+  },
+  "env": {
+    "CLAUDE_CODE_SUBAGENT_MODEL": "sonnet"
+  },
+  "permissions": {
+    "ask": [
+      "Bash(git *push* --force*)",
+      "Bash(git *push* -f*)",
+      "Bash(git *push* -uf*)",
+      "Bash(git *push* +*)",
+      "Bash(git *push* '+*)",
+      "Bash(git *push* \"+*)",
+      "Bash(git *push* --delete*)",
+      "Bash(git *push* -d*)",
+      "Bash(git *push* --prune*)",
+      "Bash(git *push* --mirror*)",
+      "Bash(git *push* -u)",
+      "Bash(git *push* -u *)",
+      "Bash(git *push* --set-upstream *)",
+      "Bash(ssh *)",
+      "Bash(sshpass *)",
+      "Bash(scp *)",
+      "Bash(sftp *)",
+      "Bash(rsync *)",
+      "Bash(git push *feat/*)",
+      "Bash(git push *fix/*)",
+      "Bash(git -C * push *feat/*)",
+      "Bash(git -C * push *fix/*)"
+    ],
+    "deny": [
+      "Bash(sudo *)"
+    ]
+  }
+}

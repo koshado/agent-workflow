@@ -1,6 +1,43 @@
 # Long text: reports, papers, theses
 
-For running text longer than about a page. The rules in `SKILL.md` still hold, with these exceptions:
+For running text longer than about a page. Write **story bullets** by default: the user, or an agent made for writing,
+turns them into the text. Write full paragraphs only when the user asks for them.
+
+## Story bullets
+Write them the way a person tells a colleague what happened. The writer has only these bullets, so a coherent paragraph
+must be possible without asking anything back.
+
+- **One whole thought per bullet,** in one to four full, plain sentences. No labels ("Point:", "Limit:"), fragments or
+  keyword lists.
+- **In the order of the story,** under the headings of the final text, so that each bullet leads to the next. Say what made
+  us do the next step.
+- **Keep what a summary would drop:** the reason, what it was compared with, what was surprising, what failed first, and
+  what is still unsure, next to the fact it belongs to.
+- **Every number has its unit, its conditions and its source:** a file, table, figure or paper.
+- **Don't polish, and don't make anything up.** No opinion or feeling in the user's name. If nobody knows why something
+  happened, say so.
+
+The facts in this example are made up:
+
+> - We wanted to combine the camera with the sonar, but the two didn't line up whenever the vehicle turned. When it stood
+>   still they matched fine, so we suspected the timing and not the mounting.
+> - To check that, we pointed the camera at a flashing light and compared the images with the signal that drives the light.
+>   The images came 40 ms late, and it was about the same in all 5 runs (`delay_test.csv`).
+> - The reason is that an image gets its time stamp when it arrives at the computer, not when it is taken. So the delay
+>   includes the exposure and the transfer, but we didn't measure how much each one adds.
+> - 40 ms sounds small, but at 30 degrees per second the vehicle has already turned 1.2 degrees by then. At 10 m away that is
+>   about 20 cm, which is roughly the mismatch we were seeing.
+> - So we shift all image stamps back by 40 ms. After that the two line up in turns as well (Figure 3).
+> - We only tried this on one camera. Another model probably has a different delay, so it would have to be measured again.
+
+Too compact, because the writer would have to guess how the facts belong together: "Delay: 40 ms (5 runs). Fix: shift stamps.
+Limit: one camera."
+
+"Conference and journal papers" below also says what the bullets of each part must cover. The other sections are for full
+paragraphs, and for checking a draft that the user or another agent wrote.
+
+## Full paragraphs
+The rules in `SKILL.md` still hold, with these exceptions:
 - The "short sentences" rule of `CLAUDE.md` does not apply here.
 - "In order to" and "in terms of" are fine. So are robust, leverage, utilize, facilitate, simply, just and actually, as
   often as papers use them: each occurs in 20% to 57% of the papers below. The check counts them.

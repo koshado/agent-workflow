@@ -1,8 +1,8 @@
 ---
 name: research-auto
 description: >
-  Run a whole research project alone, from question to finished paper or report,
-  inside a scope the user has approved. Start only when the user types /research-auto.
+  Run a whole research project alone, from question to the finished draft of a paper
+  or report, inside a scope the user has approved. Start only when the user types /research-auto.
   To help the user with their own research, use the research skill.
 disable-model-invocation: true
 ---
@@ -107,7 +107,7 @@ take the answer from the brief. Stop only at the brief's checkpoints and for the
 | 3. Data and plan | The data is checked, and `docs/STUDY_PLAN.md` is committed before any main result. **Checkpoint** |
 | 4. Experiments | Every hypothesis has an answer, "no" and "can't tell" included. **Checkpoint** |
 | 5. Claims | Each planned claim has held, been narrowed, or been dropped |
-| 6. Writing, with `no-ai-slop` | Scripts fill in every number, and the introduction, results and conclusion agree |
+| 6. Writing, with `no-ai-slop`: story bullets, or full paragraphs if the brief says so | Scripts fill in every number, and the introduction, results and conclusion agree |
 | 7. Final check | Every cited sentence and every number is checked against its source |
 
 - At the plan checkpoint, show the blank paper again with every changed word marked.

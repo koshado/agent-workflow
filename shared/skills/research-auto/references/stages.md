@@ -39,6 +39,9 @@ agents, and the paper plan.
 - Check each claim in the paper plan against its result file. Narrow it or drop it when it doesn't hold.
 
 ## 6. Writing
+Write story bullets for each part, as `long-text.md` in the `no-ai-slop` skill describes, unless the brief asks for full
+paragraphs.
+
 Order: main table and figures, method, results, discussion, related work, introduction, conclusion, abstract, title.
 
 | Part | It must |

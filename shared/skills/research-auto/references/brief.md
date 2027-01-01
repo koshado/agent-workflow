@@ -47,7 +47,7 @@ While I'm away you may use your pick only for: <rows named by the user>. Everyth
 | Rivals, the simplest included | |
 | Main metric, and the smallest difference that matters | |
 | Sources: date limit, preprints, essential papers | |
-| Format, length, sections, citations, figures | |
+| Story bullets (default) or full paragraphs; format, length, sections, citations, figures | |
 | Delivered with the paper | |
 
 ## If things go wrong

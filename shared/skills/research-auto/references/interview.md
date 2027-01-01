@@ -30,7 +30,7 @@ These don't go in the first message, unless one of them conflicts with the reque
 12. Rivals in the comparison, including the simplest that could work.
 13. The main metric, and the smallest difference that would matter in practice.
 14. Sources: date limit, preprints or not, papers the user considers essential, and how many to read in full.
-15. Format: length, template, sections, citation style, rules for figures.
+15. Format: story bullets (default) or full paragraphs, length, template, sections, citation style, rules for figures.
 16. What comes with the paper: code, tests, result files, a git repository.
 17. Checkpoints and updates. Default: stop after the plan and after the first main results.
 

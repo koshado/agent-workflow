@@ -1,6 +1,6 @@
 ---
 name: no-ai-slop
-description: Plain, precise writing for docs the agent writes or changes for people (READMEs, documentation folders, md notes, open-work lists, UI text in tools, code comments and docstrings), and connected prose for reports, papers and theses, with a script that compares it with papers written by people. Use while writing, changing or rewording such text, or when the user asks whether a text reads as AI. Not for code or commit messages (CLAUDE.md covers those).
+description: Plain, precise writing for docs the agent writes or changes for people (READMEs, documentation folders, md notes, open-work lists, UI text in tools, code comments and docstrings), and story bullets for reports, papers and theses, or connected prose when the user asks for full text, with a script that compares prose with papers written by people. Use while writing, changing or rewording such text, or when the user asks whether a text reads as AI. Not for code or commit messages (CLAUDE.md covers those).
 ---
 
 # No AI slop
@@ -9,7 +9,8 @@ The agent is the writer and a person is the reader. Write the doc right the firs
 run a separate rewrite pass, and only touch text you are writing or changing, never whole existing docs.
 
 **Reports, papers, theses and other running text longer than about a page:** read `long-text.md` in this folder first.
-There the sentences have to be connected, and `scripts/prose_check.py` checks that.
+The default there is story bullets that the user or a writing agent turns into text. Write full paragraphs only when the
+user asks for them; `scripts/prose_check.py` then checks that the sentences are connected.
 
 **Detect job.** If the user asks whether a text reads as AI, name each pattern below that appears, quote the line and
 give the fix in a few words. Don't rewrite it or guess who wrote it. For a long text, run `scripts/prose_check.py` too.

@@ -28,11 +28,11 @@ You only start the script and report. Don't code, review, or add your own view o
 ## Coder
 - First turn: follow `feature`, sections 1 to 3, on a new branch in your clone. Commit, don't push. Reply with what counts as done, the
   commands you ran with their results, and whether the tests passed the first time.
-- End each turn but the finish with a last line that is only `Done`. If you need the user's decision or OK (`feature` names the cases), or a guard stops
+- End each turn with a last line that is only `Done`. If you need the user's decision or OK (`feature` names the cases), or a guard stops
   you before the work is finished, commit what you have, say what is open, and end with `I need the user` instead.
 - Later turns: for each finding, fix it or reject it with proof: a run or a line of code. Commit, and reply with what you did.
 - Finish: merge back and push to the base as in section 5 of `feature`. Commit the log of the turns only if the
-  script says so. End your reply with this line:
+  script says so. Put this line directly above `Done`:
   `date | repo | partner | <kind of work> | <the numbers you got> | tests first time: yes or no | held: n serious, n small | wrong: n | after the fix: n`
   "After the fix" counts the real problems that the reviewer still found after your first fix, or `not checked` in fast mode.
 

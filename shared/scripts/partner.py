@@ -113,18 +113,25 @@ class Set:
         self.state["turns"].append({"round": 1 + sum(t["role"] == "user" for t in self.state["turns"]), "name": "user", "role": "user", "text": words})
         self.save()
 
+    def stop(self, text):
+        """Keep an unfinished coder's answer in the log, so that the user's words make sense there."""
+        self.state["turns"].append({"round": 1, "name": self.state["first"], "role": "coder, not done", "text": text})
+        self.save()
+        raise Failed("The coder is not done. Its answer was:\n%s\nRun `go %s`, with `--say` to answer it." % (text[-1500:], self.work))
+
     def code(self):
         clone = self.work / self.state["first"]
         first = not any(t["role"] == "coder" for t in self.state["turns"])
         text = self.add("coder", "Take your turn as the coder.")
         if last_line(text).lower() != "done":
             self.state["turns"].pop()
-            self.save()
-            raise Failed("The coder is not done. Its answer was:\n%s\nRun `go %s`, with `--say` to answer it." % (text[-1500:], self.work))
+            self.stop(text)
         if git(clone, "status", "--porcelain", "--untracked-files=no") or first and not git(clone, "log", "-1", "origin/%s..HEAD" % self.state["base"]):
             self.state["turns"].pop()
             self.save()
             raise Failed("The coder left changes uncommitted or committed nothing. Its answer was:\n" + text[-600:])
+        self.state["commit"] = git(clone, "rev-parse", "HEAD")
+        self.save()
 
     def review(self):
         clone = self.work / other(self.state["first"])
@@ -148,7 +155,7 @@ class Set:
             roles = [t["role"] for t in turns]
             if not turns or roles[-1] != "coder":
                 since = roles[::-1].index("user") if "user" in roles else len(roles)
-                if since >= 2 * MAX_ROUNDS:
+                if roles[len(roles) - since:].count("reviewer") >= MAX_ROUNDS:
                     raise Failed("No agreement after %d rounds. Read %s/log.md, then `go` with `--say` and the user's decision." % (MAX_ROUNDS, self.work))
                 self.code()
             elif s["fast"] and "reviewer" in roles:
@@ -160,17 +167,20 @@ class Set:
     def merge(self):
         s = self.state
         clone = self.work / s["first"]
-        commit = git(clone, "rev-parse", "HEAD")
+        commit = s.setdefault("commit", git(clone, "rev-parse", "HEAD"))
         rounds = sum(t["role"] == "reviewer" for t in s["turns"])
         log = "partner_log/%s-%s.md" % (date.today(), self.work.name)
-        keep = not s["fast"] and (clone / "partner_log").is_dir()
+        keep = not s["fast"] and not call("git", "-C", str(clone), "cat-file", "-e", "origin/%s:partner_log" % s["base"]).returncode
         if keep:
+            (clone / "partner_log").mkdir(exist_ok=True)
             (clone / log).write_text(self.log(), encoding="utf-8")
         numbers = "coder: %s | %s | rounds: %d | minutes: %d | claude: $%.2f" % (
             s["first"].title(), "fast" if s["fast"] else "trial", rounds, round(s["seconds"] / 60), s["claude_usd"])
         rule = "Commit %s as it is." % log if keep else "Don't commit the log of the turns."
         _, text = self.turn("coder", "The turns are over. Finish as the page says, into `%s`. %s The numbers for the line: `%s`."
                             % (s["base"], rule, numbers))
+        if last_line(text).lower() != "done":
+            self.stop(text)
         git(clone, "fetch", "-q", "origin", s["base"])
         checks = [("The work", ("merge-base", "--is-ancestor", commit, "FETCH_HEAD"))]
         if keep:
@@ -229,7 +239,9 @@ def main():
             start(args)
             return
         one = Set(args.work)
-        if args.say:
+        if args.say is not None:
+            if not args.say.strip():
+                raise Failed("`--say` needs the user's words.")
             one.say(args.say)
         one.go()
     except Failed as reason:

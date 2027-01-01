@@ -1,0 +1,117 @@
+import json
+import os
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from partner import Failed, Set, main
+
+FAKE = """#!/usr/bin/env python3
+import json, os, subprocess, sys
+from pathlib import Path
+if "login" in sys.argv:
+    sys.exit(0)
+me = Path(sys.argv[0]).name
+prompt = sys.argv[sys.argv.index("-p") + 1]
+box = Path(os.environ["FAKE_BOX"])
+plan = json.loads((box / "plan.json").read_text())
+def git(*a): subprocess.run(["git", *a], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+text = "done"
+if "as the reviewer" in prompt:
+    text = plan["reviews"].pop(0)
+elif "as the coder" in prompt:
+    if plan.get("idle"):
+        text = "nothing to do"
+    else:
+        with open("work.txt", "a") as f: f.write(me)
+        git("add", "work.txt"); git("commit", "-m", "feat: work")
+elif plan.get("merge", True):
+    git("add", "-A"); git("commit", "-m", "docs: log"); git("push", "origin", "HEAD:main")
+(box / "plan.json").write_text(json.dumps(plan))
+with open(box / "calls", "a") as f: f.write(me + "\\n")
+if text == "CRASH": sys.exit(1)
+print(json.dumps({"result" if me == "claude" else "response": text, "session_id": me}))
+"""
+
+
+def sh(*args):
+    return subprocess.run(args, check=True, stdout=subprocess.PIPE, universal_newlines=True).stdout
+
+
+class PartnerTests(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.box = Path(folder.name)
+        for name in ("claude", "agy"):
+            fake = self.box / name
+            fake.write_text(FAKE)
+            fake.chmod(fake.stat().st_mode | stat.S_IXUSR)
+        patch = mock.patch.dict(os.environ, {"PATH": "%s:%s" % (self.box, os.environ["PATH"]), "FAKE_BOX": str(self.box)})
+        patch.start()
+        self.addCleanup(patch.stop)
+        sh("git", "init", "-q", "--bare", "-b", "main", str(self.box / "origin"))
+        self.repo = self.box / "repo"
+        sh("git", "clone", "-q", str(self.box / "origin"), str(self.repo))
+        for key, value in (("user.name", "me"), ("user.email", "me@example.com")):
+            sh("git", "-C", str(self.repo), "config", key, value)
+        sh("git", "-C", str(self.repo), "commit", "-q", "--allow-empty", "-m", "start")
+        sh("git", "-C", str(self.repo), "push", "-q", "origin", "HEAD:main")
+        (self.box / "task.md").write_text("Do it.")
+
+    def run_set(self, first, *more, **plan):
+        (self.box / "plan.json").write_text(json.dumps(plan))
+        args = ["partner.py", "start", str(self.box / "set"), "--repo", str(self.repo), "--base", "main", "--task", str(self.box / "task.md")]
+        with mock.patch.object(sys, "argv", args + ["--first", first, *more]), mock.patch("builtins.print"):
+            main()
+
+    def calls(self):
+        return (self.box / "calls").read_text().split()
+
+    def test_both_orders_run_until_the_reviewer_agrees_and_reach_the_base(self):
+        for first, second, name in (("claude", "agy", "claude"), ("gemini", "claude", "agy")):
+            with self.subTest(first=first):
+                self.setUp()
+                self.run_set(first, reviews=["A fault.\nI do not agree yet", "Good.\n**I agree**"])
+                self.assertEqual(self.calls(), [name, second, name, second, name])
+                log = sh("git", "-C", str(self.box / "origin"), "show", "main:partner_log/%s" % self.log_name())
+                self.assertIn("A fault.", log)
+                self.assertIn("## 2. %s, coder" % first.title(), log)
+
+    def log_name(self):
+        return sh("git", "-C", str(self.box / "origin"), "ls-tree", "--name-only", "main:partner_log").strip()
+
+    def test_fast_mode_skips_the_final_check(self):
+        self.run_set("claude", "--fast", reviews=["A fault.\nI do not agree yet"])
+        self.assertEqual(self.calls(), ["claude", "agy", "claude", "claude"])
+
+    def test_it_stops_after_four_rounds_without_a_merge(self):
+        self.assertRaises(SystemExit, self.run_set, "claude", reviews=["No.\nI do not agree yet"] * 9)
+        self.assertEqual(len(self.calls()), 8)
+        self.assertRaises(Failed, Set(self.box / "set").go)
+        self.assertEqual(len(self.calls()), 8)
+
+    def test_a_stopped_set_continues_where_it_was(self):
+        self.assertRaises(SystemExit, self.run_set, "claude", reviews=["CRASH", "CRASH", "Good.\nI agree"])
+        with mock.patch("builtins.print"):
+            Set(self.box / "set").go()
+        self.assertEqual(self.calls(), ["claude", "agy", "agy", "agy", "claude"])
+
+    def test_a_turn_without_a_commit_a_verdict_or_a_merge_is_a_failure(self):
+        for plan in ({"idle": True, "reviews": []}, {"reviews": ["Looks fine."]}, {"reviews": ["I agree"], "merge": False}):
+            with self.subTest(plan=plan):
+                self.setUp()
+                self.assertRaises(SystemExit, self.run_set, "claude", **plan)
+
+    def test_an_existing_change_goes_straight_to_the_reviewer(self):
+        self.run_set("claude", "--existing", "HEAD..HEAD", reviews=["I agree"])
+        self.assertEqual(self.calls()[0], "agy")
+
+
+if __name__ == "__main__":
+    unittest.main()

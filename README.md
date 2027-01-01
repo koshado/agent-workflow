@@ -74,8 +74,8 @@ The second account reads its own folder, so it needs the links in the table in `
   denied. The rules match command text, so they miss `git push origin :<branch>`, joined or shortened
   options (`-qf`, `--forc`), a script and `bash -c '…'`. Auto mode's own check and branch protection on GitHub are the guard there.
 - Pushing a `feat/` or `fix/` branch asks first, and so does `git push -u`, because it usually creates a remote branch.
-- Sets a 400K context window (Claude Code then compacts at about 367K; `handover_guard.py` reminds at 300K; its 600K limit
-  matters only for AGY), leaves out AI attribution in commits, and turns auto memory off, so notes live only in `<ws>/src/md_files`, where AGY and
+- Sets a 400K context window (agents, and sessions without the usage guard, compact before that; `handover_guard.py` reminds
+  at 300K; its 600K limit matters only for AGY), leaves out AI attribution in commits, and turns auto memory off, so notes live only in `<ws>/src/md_files`, where AGY and
   both Claude accounts can read them.
 - Agents started without a model run on Sonnet. `diff-reviewer` names Opus itself.
 - Loads the mod `claude/mods/usage-guard`. From 75% of the 5-hour or 95% of the weekly limit, no new agents start and
@@ -85,8 +85,10 @@ The second account reads its own folder, so it needs the links in the table in `
   whole context.
   Every stop is logged in `~/.claude/usage-guard.jsonl`, for both accounts: guard loaded, agent stopped or refused,
   handover asked and written, and how the turn ended. A session without a "guard loaded" line ran unguarded.
-  At 300K tokens of context it stops a session the same way, also in the middle of a turn. Carrying on there leads to a
-  compaction, so start a fresh session with the message Claude gives you.
+  At 300K tokens of context, or three quarters of a smaller model's window, it stops a session the same way, also in the
+  middle of a turn. Your next message doesn't lift this stop: it gives Claude 5 tool calls to hand over, and Claude has to tell
+  you that the session is full. The guard also refuses every automatic compaction of a main session. Agents still compact,
+  and you can still run `/compact` yourself.
 
 `apply_settings.py` doesn't add the handover hook: step 6 of case A in `SETUP.md` does.
 

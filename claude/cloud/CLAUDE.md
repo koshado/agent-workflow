@@ -18,10 +18,10 @@ You run in a temporary cloud container. Where these rules differ from the ones a
 - **Questions:** use the question tool if there is one, at most 3 at a time, short options, your pick first. Keep replies to
   one phone screen, without wide tables. Pictures must be readable on a phone.
 - **Waiting:** the container pauses after a few idle minutes, so no job survives a wait. Push before you end a turn.
-- **Handover, context full (300K tokens or a compaction):** stop your agents, push, write the handover, then start a new
-  session with `create_session` (this repo as `source_url`, the pushed branch as `source_revision`). Its prompt holds the
-  goal, what is done, what is left, the next step and the files to read. Give me its link. If that fails, give me the
-  prompt to paste.
+- **Handover, context full (300K tokens, or a compaction):** the guard blocks further work, and my next message doesn't
+  lift that. Stop your agents, push, write the handover, then start a new session with `create_session` (this repo as
+  `source_url`, the pushed branch as `source_revision`). Its prompt holds the goal, what is done, what is left, the next step
+  and the files to read. Give me its link. If that fails, give me the prompt to paste.
 - **Handover, plan limit:** a new session shares the same limit, so don't start one. Stop your agents, push, write and push
   the handover, tell me when the limit resets, and end the turn.
 - **Guard log:** in a handover, and in the first reply after a limit, copy `~/.claude/usage-guard.jsonl` to

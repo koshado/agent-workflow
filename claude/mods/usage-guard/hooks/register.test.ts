@@ -4,7 +4,7 @@ const RESETS = '2099-01-01T00:00:00Z'
 const usage = (fiveHour: number, sevenDay = 10) => ({
   value: {
     startedAt: 0,
-    context: { windowTokens: 1_000_000 },
+    context: { window: 1_000_000 },
     rateLimits: [
       { kind: 'five_hour', percentUsed: fiveHour, resetsAt: RESETS },
       { kind: 'seven_day', percentUsed: sevenDay, resetsAt: RESETS },
@@ -147,8 +147,8 @@ test('the next window starts fresh, whatever its reset time reads', async ($: an
   expect((await $.tool.call(bash)).context.join()).toMatch(/handover/)
 })
 
-const context = (tokens?: number, fiveHour = 10) => ({
-  value: { ...usage(fiveHour).value, context: { window: 1_000_000, tokens } },
+const context = (tokens?: number, fiveHour = 10, window = 1_000_000) => ({
+  value: { ...usage(fiveHour).value, context: { window, tokens } },
 })
 
 test('at 300K tokens the handover is asked for once, then the session stops', async ($: any, on: any) => {
@@ -165,7 +165,7 @@ test('at 300K tokens the handover is asked for once, then the session stops', as
   expect(toasts.length).toBe(1)
 })
 
-test('at 300K tokens subagents are stopped and no new ones start until the user carries on', async ($: any, on: any) => {
+test('at 300K tokens subagents are stopped and no new ones start, also after a new message', async ($: any, on: any) => {
   engine(on, () => context(300_000))
   const spawn = { tool_use_id: 't', prompt: 'p', description: 'd', subagentType: 'general-purpose' }
   expect((await $.tool.call({ ...bash, agentId: 'a1' })).deny).toMatch(/SubagentHandback/)
@@ -173,9 +173,8 @@ test('at 300K tokens subagents are stopped and no new ones start until the user 
   expect((await $.agent.spawn(spawn)).deny).toMatch(/No new agents/)
   await stopped($)
   await $.prompt.submit({ text: 'go on', wait: false, origin: { kind: 'composer' } })
-  expect((await $.tool.call(bash)).context).toBe(undefined)
-  expect((await $.tool.call({ ...bash, agentId: 'a1' })).deny).toBe(undefined)
-  expect((await $.agent.spawn(spawn)).deny).toBe(undefined)
+  expect((await $.tool.call({ ...bash, agentId: 'a1' })).deny).toMatch(/SubagentHandback/)
+  expect((await $.agent.spawn(spawn)).deny).toMatch(/No new agents/)
 })
 
 test('after a compaction the next fill asks again', async ($: any, on: any) => {
@@ -276,3 +275,54 @@ for (const [name, first, late] of [['5-hour', [86], [95]], ['weekly', [10, 98], 
     expect((await $.tool.call(bash)).deny).toBe(undefined)
   })
 }
+
+test('a new message in a full session gives five calls for the handover and a reminder each time', async ($: any, on: any) => {
+  const prompts: any[] = []
+  engine(on, () => context(300_000), undefined, e => prompts.push(e))
+  await stopped($)
+  for (let message = 1; message <= 2; message++) {
+    await $.prompt.submit({ text: 'go on', wait: false, origin: { kind: 'composer' } })
+    expect(prompts.at(-1).context.join()).toMatch(/this session is full/)
+    for (let i = 0; i < 5; i++) expect((await $.tool.call(bash)).deny).toBe(undefined)
+    expect((await $.tool.call(bash)).deny).toMatch(/end the turn/)
+  }
+  expect((await $.tool.call({ tool: 'mcp__claude-code-remote__create_session' })).deny).toBe(undefined)
+})
+
+test('a message sent early in the handover also leaves five calls', async ($: any, on: any) => {
+  engine(on, () => context(300_000))
+  for (let i = 0; i < 3; i++) await $.tool.call(bash)
+  await $.prompt.submit({ text: 'go on', wait: false, origin: { kind: 'composer' } })
+  for (let i = 0; i < 5; i++) expect((await $.tool.call(bash)).deny).toBe(undefined)
+  expect((await $.tool.call(bash)).deny).toMatch(/end the turn/)
+})
+
+test('a message lifts a plan limit that shares the stop, but not the full context', async ($: any, on: any) => {
+  let reading = context(300_000, 90)
+  engine(on, () => reading)
+  await stopped($)
+  await $.prompt.submit({ text: 'go on', wait: false, origin: { kind: 'composer' } })
+  for (let i = 0; i < 5; i++) await $.tool.call(bash)
+  expect((await $.tool.call(bash)).deny).toMatch(/context is full/)
+  reading = context(40_000, 90)
+  for (let i = 0; i < 25; i++) expect((await $.tool.call(bash)).deny).toBe(undefined)
+})
+
+test('a model with a smaller window stops at three quarters of it', async ($: any, on: any) => {
+  let reading = context(149_999, 10, 200_000)
+  engine(on, () => reading)
+  expect((await $.tool.call(bash)).context).toBe(undefined)
+  reading = context(150_000, 10, 200_000)
+  expect((await $.tool.call(bash)).context.join()).toMatch(/handover/)
+})
+
+test('only the user can compact the main conversation', async ($: any, on: any) => {
+  engine(on, () => context(350_000))
+  const messages = [{ role: 'user', text: 'hi', toolUses: [] }]
+  on('session.compact', () => ({ messages }))
+  for (const trigger of ['auto', 'precompute']) {
+    expect((await $.session.compact({ trigger, messages })).skip).toMatch(/new session/)
+    expect((await $.session.compact({ trigger, messages, agentId: 'a1' })).skip).toBe(undefined)
+  }
+  expect((await $.session.compact({ trigger: 'manual', messages })).skip).toBe(undefined)
+})

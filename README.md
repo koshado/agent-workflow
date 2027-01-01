@@ -158,10 +158,11 @@ review caught at the time. My tasks come from private repos, so `evals/tasks/` i
 ## Upkeep
 
 - Tests: `python3 shared/scripts/gate.py`.
-- After a new model, run `/doctor prompt-audit`. These rules are frozen since 30 December 2026. Change them only
-  when real work shows a problem: a bug in `review_log.md`, the same friction twice, or a tool update that breaks
-  something. Fix it with a test, hook, deny rule or script check where one can catch it, and with a sentence only where
-  none can. Remove a rule that no longer changes what Claude does.
+- After a new model, run `/doctor prompt-audit`, then send the makers' articles with "Follow `UPDATE.md`" in the same
+  session. That is one session with one round of questions.
+- Otherwise these rules are frozen. Change them only when real work shows a problem: a bug in `review_log.md`, the same
+  friction twice, or a tool update that breaks something. Fix it with a test, hook, deny rule or script check where one can
+  catch it, and with a sentence only where none can. Remove a rule that no longer changes what Claude does.
 - `review_log.md` in the private notes repo holds one line per change and one per bug found after merge, for every repo. No
   project holds a log.
 - `shared/skills/research/fields/` (local, not in git) holds the field guides that `research` reads, because they can contain

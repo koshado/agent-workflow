@@ -20,6 +20,7 @@ VERDICTS = ("I agree", "I do not agree yet")
 MODELS = {"claude": "opus", "gemini": "gemini-4-neon"}
 EFFORTS = {"claude": {"coder": "high", "reviewer": "medium"}, "gemini": {"coder": "medium", "reviewer": "high"}}
 NO_GUARD = {"env": {"CLAUDE_CODE_PLUGIN_DIRS": ""}}
+BLOCKED = "Blocked, so not run:"
 
 
 def git(folder, *args):
@@ -27,6 +28,15 @@ def git(folder, *args):
     if done.returncode:
         raise Failed("git %s failed: %s" % (args[0], done.stderr.strip()[-300:]))
     return done.stdout.strip()
+
+
+def tried(folder, *args):
+    """The output of a git command that may fail, or None if it did."""
+    try:
+        done = call("git", "-C", str(folder), *args)
+    except Failed:
+        return None
+    return None if done.returncode else done.stdout.strip()
 
 
 def last_line(text):
@@ -39,7 +49,8 @@ def other(name):
 
 def ask(name, work, prompt, model, effort, conversation, allow):
     """Give one prompt to a fresh or continued agent in its own clone. Return its text, conversation and that
-    conversation's cost so far. `allow` names the commands that Gemini may run without asking."""
+    conversation's cost so far. `allow` names the commands that Gemini may run without asking. Actions that Gemini was
+    refused stand in the text's first line."""
     program = shutil.which("claude") if name == "claude" else agy()
     if not program:
         raise Failed("%s is not installed" % name)
@@ -53,13 +64,15 @@ def ask(name, work, prompt, model, effort, conversation, allow):
                 "--settings", json.dumps({"permissions": {"allow": ["command(%s)" % c for c in allow]}})]
         args += ["--conversation", conversation] if conversation else []
     try:
-        done = call(*(args + ["-p", prompt]), cwd=str(work / name), timeout=TURN_LIMIT_S + 60)
+        done = call(*(args + ["-p", prompt]), cwd=str(work / name), timeout=TURN_LIMIT_S + 60, env={"PARTNER_TURN": "1"})
         answer = json.loads(done.stdout)
     except ValueError:
         raise Failed("%s gave no answer: %s" % (name, (done.stdout + done.stderr)[-400:]))
     text = (answer.get("result") or answer.get("response") or "").strip()
     if done.returncode or answer.get("is_error") or answer.get("status", "SUCCESS") != "SUCCESS" or not text:
         raise Failed("%s failed: %s" % (name, (text or done.stderr)[-400:]))
+    if answer.get("denied_actions"):
+        text = "%s %s\n\n%s" % (BLOCKED, json.dumps(answer["denied_actions"]), text)
     return text, answer.get("session_id") or answer.get("conversation_id"), answer.get("total_cost_usd") or 0
 
 
@@ -84,6 +97,10 @@ class Set:
         turns = ["## %d. %s, %s\n\n%s" % (t["round"], t["name"].title(), t["role"], t["text"]) for t in self.state["turns"]]
         return "\n\n".join(["# Task\n\n" + self.state["task"]] + turns) + "\n"
 
+    def leftovers(self, name):
+        """Uncommitted and new files in an agent's clone, without the log that this script writes there."""
+        return git(self.work / name, "status", "--porcelain", "--untracked-files=normal", "--", ".", ":!partner_log/*-%s.md" % self.work.name)
+
     def turn(self, role, job, allow=()):
         """Let one agent work, trying twice. The second try starts a fresh conversation."""
         s = self.state
@@ -93,8 +110,9 @@ class Set:
         started = time.time()
         for attempt in (1, 2):
             talk = s["talks"].get(name) if attempt == 1 else None
+            note = " The uncommitted changes in your clone are your own, from a turn that was cut off: check them, then finish or remove them."
             try:
-                text, s["talks"][name], cost = ask(name, self.work, prompt, s["models"][name], EFFORTS[name][role], talk, allow)
+                text, s["talks"][name], cost = ask(name, self.work, prompt + (note if self.leftovers(name) else ""), s["models"][name], EFFORTS[name][role], talk, allow)
                 break
             except Failed as reason:
                 print("%s, try %d: %s" % (name, attempt, reason), flush=True)
@@ -105,6 +123,8 @@ class Set:
         known = s.setdefault("costs", {})
         s["claude_usd"] += cost - known.get(talk, 0)
         known[s["talks"][name]] = cost
+        if text.startswith(BLOCKED):
+            print("WARNING, %s, %s: %s" % (name, role, text.splitlines()[0]), flush=True)
         return name, text
 
     def add(self, role, job):
@@ -144,6 +164,28 @@ class Set:
         if not self.has_work():
             git(self.work / self.state["first"], "checkout", "-q", "--detach", self.state["commit"])
 
+    def save_online(self, refs):
+        """Push refs of the coder's clone, and remember the remote branches that this made."""
+        for ref in refs:
+            name = ref.split("refs/heads/")[-1]
+            if tried(self.work / self.state["first"], "push", "-q", "origin", ref) is None:
+                print("Could not push %s." % name, flush=True)
+                continue
+            print("Pushed %s. The script deletes it from the remote after the merge." % name, flush=True)
+            self.state["online"] = sorted({name, *self.state.get("online", [])})
+            self.save()
+
+    def clean_online(self, merged):
+        """Delete the remote branches that `save_online` made, if the merged commit holds all their work."""
+        clone = self.work / self.state["first"]
+        for name in self.state.get("online", []):
+            found = tried(clone, "ls-remote", "origin", "refs/heads/" + name)
+            if found == "":
+                continue
+            held = found and tried(clone, "merge-base", "--is-ancestor", found.split()[0], merged) is not None
+            if not held or tried(clone, "push", "-q", "origin", "--delete", "refs/heads/" + name) is None:
+                print("%s is still on the remote: %s." % (name, "it could not be deleted" if held else "it may hold work that is not merged"))
+
     def code(self):
         clone = self.work / self.state["first"]
         self.return_to_work()
@@ -152,22 +194,26 @@ class Set:
         if last_line(text).lower() != "done":
             self.state["turns"].pop()
             self.stop(text)
-        if git(clone, "status", "--porcelain", "--untracked-files=no") or first and not git(clone, "log", "-1", "origin/%s..HEAD" % self.state["base"]):
+        left = self.leftovers(self.state["first"])
+        if left or first and not git(clone, "log", "-1", "origin/%s..HEAD" % self.state["base"]):
             self.state["turns"].pop()
             self.save()
-            raise Failed("The coder left changes uncommitted or committed nothing. Its answer was:\n" + text[-600:])
+            what = "left these files uncommitted:\n%s\n" % left[:600] if left else "committed nothing. "
+            raise Failed("The coder %sIts answer was:\n%s" % (what, text[-600:]))
         if not self.has_work():
             self.state["turns"].pop()
             self.save()
             raise Failed("The coder's commit does not contain its earlier work, %s. Run `go %s` to try again." % (self.state["commit"], self.work))
         self.state["commit"] = git(clone, "rev-parse", "HEAD")
         self.save()
+        if in_cloud():
+            self.save_online(["HEAD:refs/heads/feat/%s-unfinished" % self.work.name])
 
     def review(self):
         clone = self.work / other(self.state["first"])
         git(clone, "fetch", "-q", str(self.work / self.state["first"]), "HEAD")
         git(clone, "checkout", "-q", "-f", "--detach", "FETCH_HEAD")
-        text = self.add("reviewer", "The coder's last commit is checked out. Take your turn as the reviewer.")
+        text = self.add("reviewer", "The coder's last commit is checked out, and the base is `origin/%s`. Take your turn as the reviewer." % self.state["base"])
         if last_line(text) not in VERDICTS:
             self.state["turns"].pop()
             self.save()
@@ -187,9 +233,8 @@ class Set:
             refs = [b for b in git(clone, "for-each-ref", "--format=%(refname:short)", "refs/heads").split() if b != base]
             if git(clone, "rev-parse", "--abbrev-ref", "HEAD") in (base, "HEAD") and not git(clone, "branch", "-r", "--contains", "HEAD"):
                 refs.append("HEAD:refs/heads/feat/%s-unfinished" % self.work.name)
-            if in_cloud() and refs:
-                failed = call("git", "-C", str(clone), "push", "-q", "origin", *refs).returncode
-                print(("Could not push %s." if failed else "Pushed %s. Delete it from the remote after the merge.") % ", ".join(refs))
+            if in_cloud():
+                self.save_online(refs)
             raise
 
     def run(self):
@@ -235,7 +280,10 @@ class Set:
         for what, check in checks:
             if call("git", "-C", str(clone), *check).returncode:
                 raise Failed("%s is not on %s. The coder said:\n%s" % (what, s["base"], text[-800:]))
-        print("Merged into %s. %s\n\n%s\n\nLog: %s" % (s["base"], numbers, text, log if keep else self.work / "log.md"))
+        blocked = ["Round %d, %s, %s. %s" % (t["round"], t["name"].title(), t["role"], t["text"].splitlines()[0])
+                   for t in s["turns"] if t["text"].startswith(BLOCKED)]
+        print("\n".join(["Merged into %s. %s" % (s["base"], numbers)] + blocked + ["\n%s\n\nLog: %s" % (text, log if keep else self.work / "log.md")]))
+        self.clean_online(git(clone, "rev-parse", "FETCH_HEAD"))
 
 
 def start(args):

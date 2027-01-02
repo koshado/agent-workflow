@@ -16,7 +16,8 @@ You only start the script and report. Don't code, review, or add your own view o
    `--first gemini` lets Gemini code. The script sets the efforts: Claude codes on High and reviews on Medium, Gemini codes on Medium and
    reviews on High. These are provisional until the test in `<agent-md>/TODO.md` is done. `--existing <from>..<to>` reviews a change that is already on the base. If the set stops because it
    needs the user, ask them and pass their words on with `go <work> --say "<words>"`. In a cloud session, the
-   script pushes the coder's branch whenever a set stops. Give the user `log.md` as a file then, because the container can vanish. If a
+   script pushes the coder's work after each of its turns and whenever a set stops, and deletes those remote branches after the merge. If you
+   finish a set alone, delete them yourself. Give the user `log.md` as a file then, because the container can vanish. If a
    stop has no clear reason, run `go` once more.
 3. Give the user the result and the log. Without agreement after 4 rounds, show both views and let the user decide. If Gemini is
    out of quota before the start, or not signed in, say so and work alone. If it runs out during a set and resets within an hour, wait and
@@ -32,12 +33,14 @@ You only start the script and report. Don't code, review, or add your own view o
 **Normal work, after the conclusion:** add `--fast`, with the better order. It stops after code, review and fix.
 
 ## Both
-If your clone has its own `CLAUDE.md` or `AGENTS.md`, read it first: it may not load by itself. The usage guard is off in your turns on purpose, so
-ignore a check that calls it missing.
+If your clone has its own `CLAUDE.md` or `AGENTS.md`, read it first: it may not load by itself. The usage guard and the
+handover hook are off in your turns on purpose, so ignore a check that calls the guard missing.
 
 ## Coder
-- First turn: follow `feature`, sections 1 to 3, on a new branch in your clone. Commit, don't push. Reply with what counts as done, the
+- First turn: follow `feature`, sections 1 to 3, on a new branch in your clone. Commit, don't push, also in a cloud session: the
+  script does that. Reply with what counts as done, the
   commands you ran with their results, and whether the tests passed the first time.
+- Before `Done`, `git status` must show nothing: commit new files, and remove what your tests left behind.
 - End each turn with a last line that is only `Done`. If you need the user's decision or OK (`feature` names the cases), or a guard stops
   you before the work is finished, commit what you have, say what is open, and end with `I need the user` instead.
 - Later turns: for each finding, fix it or reject it with proof: a run or a line of code. Commit, and reply with what you did.

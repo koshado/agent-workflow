@@ -501,6 +501,15 @@ class HandoverGuardTests(unittest.TestCase):
             )
             self.assertEqual(json.loads(res.stdout), {})
 
+    def test_cli_is_silent_in_a_partner_turn(self):
+        path = write_jsonl([claude_usage(700000, 0)])
+        self.addCleanup(os.remove, path)
+        payload = json.dumps({"hook_event_name": "Stop", "transcript_path": path})
+        for turn, silent in (("1", True), ("", False)):
+            done = subprocess.run([sys.executable, hg.__file__], input=payload, stdout=subprocess.PIPE, universal_newlines=True,
+                                  env=dict(os.environ, PARTNER_TURN=turn))
+            self.assertEqual(json.loads(done.stdout) == {}, silent)
+
     def test_chunk_boundary_tail_scan(self):
         filler = [{"type": "GENERIC", "content": "x" * 10000} for _ in range(40)]
         p = self.make_log([agy_planner(5000, 610000)] + filler)

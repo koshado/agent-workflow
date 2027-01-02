@@ -16,7 +16,8 @@ You run in a temporary cloud container. Where these rules differ from the ones a
   and list the rest under "Not checked" with the PC commands.
 - **Questions:** use the question tool if there is one, at most 3 at a time, short options, your pick first. Keep replies to
   one phone screen, without wide tables. Pictures must be readable on a phone.
-- **Waiting:** the container pauses after a few idle minutes, so no job survives a wait. Push before you end a turn.
+- **Waiting:** the container pauses after a few idle minutes, so no job survives a wait. Push before you end a turn, except as
+  an agent in a partner set: there the script pushes.
 - **Handover, context full (300K tokens, or a compaction):** the guard blocks further work, and my next message doesn't
   lift that. Stop your agents, push, write the handover, then start a new session with `create_session` (this repo as
   `source_url`, the pushed branch as `source_revision`). If you wrote in

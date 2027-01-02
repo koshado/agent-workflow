@@ -260,6 +260,88 @@ class PartnerTests(unittest.TestCase):
                     self.assertRaises(Failed, Set(self.box / "set").go)
                 self.assertEqual(sh("git", "-C", str(self.box / "origin"), "for-each-ref", "--format=%(refname:short)").split(), heads)
 
+    def change_agents(self, old, new):
+        for name in ("claude", "agy"):
+            self.assertIn(old, (self.box / name).read_text())
+            (self.box / name).write_text((self.box / name).read_text().replace(old, new))
+
+    def record_prompts(self):
+        self.change_agents('text = "done"\n', 'text = "done"\nwith open(box / "prompts", "a") as f: f.write(prompt + "\\n")\n')
+
+    def prompts(self):
+        return (self.box / "prompts").read_text().splitlines()
+
+    def heads(self):
+        return sh("git", "-C", str(self.box / "origin"), "for-each-ref", "--format=%(refname:short)").split()
+
+    def test_refused_actions_reach_the_log_and_the_final_message(self):
+        self.change_agents('"total_cost_usd": None}', '"total_cost_usd": None, **({"denied_actions": [{"action": "run_command"}]} if me == "agy" else {})}')
+        (self.box / "plan.json").write_text(json.dumps({"reviews": ["Good.\nI agree"]}))
+        args = ["partner.py", "start", str(self.box / "set"), "--repo", str(self.repo), "--base", "main", "--task", str(self.box / "task.md"), "--first", "claude"]
+        with mock.patch.object(sys, "argv", args), mock.patch("builtins.print") as shown:
+            main()
+        lines = [str(c.args[0]) for c in shown.call_args_list]
+        self.assertTrue(any(line.startswith("WARNING, gemini, reviewer") and "run_command" in line for line in lines))
+        merged = [line for line in lines if line.startswith("Merged into main")]
+        self.assertIn('Round 1, Gemini, reviewer. Blocked, so not run: [{"action": "run_command"}]', merged[0])
+        self.assertIn("Blocked, so not run", (self.box / "set/log.md").read_text())
+
+    def test_a_try_after_a_cut_off_one_hears_that_the_changes_are_its_own(self):
+        self.record_prompts()
+        self.change_agents('if text == "CRASH"', 'if not (box / "cut").exists():\n    (box / "cut").write_text(""); Path("half.txt").write_text("x"); text = "CRASH"\nelse:\n    Path("half.txt").unlink(missing_ok=True)\nif text == "CRASH"')
+        self.run_set("claude", reviews=["Good.\nI agree"])
+        self.assertEqual(["are your own" in p for p in self.prompts()], [False, True, False, False])
+
+    def test_the_log_of_the_turns_is_no_leftover(self):
+        self.add_log_folder()
+        self.record_prompts()
+        self.assertRaises(SystemExit, self.run_set, "claude", finish=["A conflict.\nI need the user"], reviews=["I agree"] * 2)
+        self.go("--say", "Take ours.")
+        self.assertFalse(any("are your own" in p for p in self.prompts()))
+
+    def test_a_new_file_that_was_not_committed_stops_the_coder(self):
+        self.change_agents('git("add", "work.txt")', 'Path("new_test.py").write_text("x"); git("add", "work.txt")')
+        (self.box / "plan.json").write_text(json.dumps({"reviews": ["I agree"]}))
+        with self.assertRaises(SystemExit) as stop:
+            self.run_set("claude", reviews=["I agree"])
+        self.assertIn("new_test.py", str(stop.exception))
+        self.assertEqual(self.calls(), ["claude"])
+
+    def test_both_agents_know_that_they_are_in_a_partner_turn_and_the_reviewer_knows_the_base(self):
+        self.record_prompts()
+        self.change_agents('text = "done"\n', 'text = "done"\nassert os.environ["PARTNER_TURN"] == "1"\n')
+        self.run_set("claude", reviews=["Good.\nI agree"])
+        self.assertIn("`origin/main`", self.prompts()[1])
+
+    def test_a_cloud_set_saves_each_coder_turn_and_cleans_up_after_the_merge(self):
+        self.change_agents('text = "done"\n', 'text = "done"\nif "as the reviewer" in prompt:\n    with open(box / "seen", "a") as f: f.write(subprocess.run(["git", "ls-remote", "origin", "refs/heads/feat/set-unfinished"], stdout=subprocess.PIPE, universal_newlines=True).stdout.split()[0] + " " + subprocess.run(["git", "rev-parse", "HEAD"], stdout=subprocess.PIPE, universal_newlines=True).stdout)\n')
+        with mock.patch.dict(os.environ, CLAUDE_CODE_REMOTE="true"):
+            self.run_set("claude", reviews=["A fault.\nI do not agree yet", "I agree"])
+        rounds = [line.split() for line in (self.box / "seen").read_text().splitlines()]
+        self.assertEqual([saved == reviewed for saved, reviewed in rounds], [True, True])
+        self.assertEqual(self.heads(), ["main"])
+
+    def test_a_remote_branch_with_work_that_is_not_merged_stays(self):
+        with mock.patch.dict(os.environ, CLAUDE_CODE_REMOTE="true"):
+            self.assertRaises(SystemExit, self.run_set, "claude", reviews=["CRASH", "CRASH"])
+            self.assertEqual(self.heads(), ["feat/set-unfinished", "main"])
+            sh("git", "-C", str(self.repo), "fetch", "-q", "origin", "feat/set-unfinished")
+            sh("git", "-C", str(self.repo), "checkout", "-q", "FETCH_HEAD")
+            sh("git", "-C", str(self.repo), "commit", "-q", "--allow-empty", "-m", "more")
+            sh("git", "-C", str(self.repo), "push", "-q", "origin", "HEAD:feat/set-unfinished")
+            (self.box / "plan.json").write_text(json.dumps({"reviews": ["I agree"]}))
+            self.go()
+        self.assertEqual(self.heads(), ["feat/set-unfinished", "main"])
+
+    def test_a_remote_branch_that_was_there_before_the_set_is_never_deleted(self):
+        sh("git", "-C", str(self.repo), "push", "-q", "origin", "HEAD:refs/heads/shared")
+        with mock.patch.dict(os.environ, CLAUDE_CODE_REMOTE="true"):
+            self.assertRaises(SystemExit, self.run_set, "claude", reviews=["CRASH", "CRASH", "CRASH", "CRASH", "I agree"])
+            sh("git", "-C", str(self.box / "set/claude"), "branch", "-q", "shared", "origin/shared")
+            self.assertRaises(SystemExit, self.go)
+            self.go()
+        self.assertEqual(self.heads(), ["main", "shared"])
+
     def test_an_existing_change_goes_straight_to_the_reviewer(self):
         self.run_set("claude", "--existing", "HEAD..HEAD", reviews=["I agree"])
         self.assertEqual(self.calls()[0], "agy")

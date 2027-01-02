@@ -285,7 +285,7 @@ def main():
         payload = json.load(sys.stdin)
     except ValueError:
         payload = {}
-    out = evaluate(payload) if isinstance(payload, dict) else {}
+    out = evaluate(payload) if isinstance(payload, dict) and not os.environ.get("PARTNER_TURN") else {}
     sys.stdout.write(json.dumps(out))
 
 

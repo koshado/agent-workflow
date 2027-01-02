@@ -7,7 +7,8 @@ You run in a temporary cloud container. Where these rules differ from the ones a
 - **Git:** name every branch `feat/<feature>`, never `claude/...`, also when the session was given one. No worktrees. Once
   the work is finished, tested and reviewed, merge it back and push the base, as on the PC. The container is temporary,
   so also push the feature branch when you must stop before the merge: a handover, a question that blocks it, or a check
-  that can't run here. Delete it after the merge.
+  that can't run here. Delete it after the merge. As an agent in a
+  partner set, follow `partner.md` instead: its script does these pushes, also when you end a turn.
 - **Account:** a Claude account is connected to one GitHub account. Before the first push, run `gh api user --jq .login`. In
   a `koshado` repo it must say `koshado`, and the repo's `user.name` and `user.email` must be `koshado` and
   `62848437+koshado@users.noreply.github.com`. In another repo, use the name and email of its earlier commits. Don't

@@ -33,8 +33,8 @@ def agy():
 
 
 def call(*args, **options):
-    """Run a command and return it with its output as text."""
-    env = dict(os.environ)
+    """Run a command and return it with its output as text. `env` adds to the environment."""
+    env = dict(os.environ, **options.pop("env", {}))
     if in_cloud():
         env["AGY_CLI_FORCE_FILE_TOKEN_STORAGE"] = "1"  # a container has no keyring
     options.setdefault("stdin", subprocess.DEVNULL)

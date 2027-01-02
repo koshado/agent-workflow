@@ -132,7 +132,7 @@ attribution in commits, and asks (`force_ask`) on `git push -u`, `ssh`, `sshpass
 ## Upkeep
 
 - Tests: `python3 shared/scripts/gate.py`.
-- After a new model, run `/doctor prompt-audit`, then send the makers' articles with "Follow `UPDATE.md`" in the same
+- After a new model, run `/doctor` and `/doctor prompt-audit`, then send the makers' articles with "Follow `UPDATE.md`" in the same
   session. That is one session with one round of questions.
 - Otherwise these rules are frozen. Change them only when real work shows a problem: a bug in `review_log.md`, the same
   friction twice, or a tool update that breaks something. Fix it with a test, hook, deny rule or script check where one can

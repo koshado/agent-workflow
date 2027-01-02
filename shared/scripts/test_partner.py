@@ -108,6 +108,10 @@ class PartnerTests(unittest.TestCase):
                 for line in (self.box / "flags").read_text().splitlines():
                     self.assertIn("--effort %s " % claude if line.startswith("claude") else "--model gemini-4-neon-%s " % gemini, line)
 
+    def test_a_given_gemini_model_replaces_the_usual_one(self):
+        self.run_set("claude", "--gemini-model", "other", reviews=["Good.\nI agree"])
+        self.assertIn("--model other ", (self.box / "flags").read_text())
+
     def log_name(self):
         return sh("git", "-C", str(self.box / "origin"), "ls-tree", "--name-only", "main:partner_log").split()[0]
 

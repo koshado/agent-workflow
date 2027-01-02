@@ -37,10 +37,12 @@ and task, so $30 to 80 for 8 tasks with both pairs. Wait for their yes.
 - Never push to a real remote, and run nothing on a vehicle or on real hardware. Replace a driver's device with a recording or a fake one.
 
 ## 3. Run
+- First read "For the chat that starts a set" in `shared/skills/gemini/partner.md`. A turn stops after 30 minutes, so choose tasks that fit.
 - Run every task once with each pair, the same text and start commit for both. Where the pairs differ, run that task up to 3 times with each pair before you believe it.
 - The user's own work goes first: run in the background, and not while a build or a training needs the PC. Look at both agents' limits before each set.
 - The real checkouts and the notes are on the same PC. After each set, search both agents' transcripts for their paths. A set that read the answer doesn't count.
-- Save each set's `log.md`, final change and numbers in the notes repo after every set, in a new folder in `effort_test/`. Don't add test sets to `review_log.md`.
+- Save each set's `log.md`, final change and numbers in the notes repo after every set, in a new folder in `effort_test/`.
+  This replaces steps 4 and 5 of that section: nothing from this test goes into `partner_log/` or `review_log.md`.
 
 ## 4. Score
 - **Faults left at the end,** the number that decides. Count hidden checks that fail, and behaviour that changed though the task didn't ask for it.

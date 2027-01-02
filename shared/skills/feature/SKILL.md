@@ -72,7 +72,8 @@ otherwise use a branch or worktree as in section 1.
   `SendMessage`; don't start a third round.
 - Add one line to `<ws>/src/md_files/review_log.md`, in the private notes repo, and push it:
   `date | repo | tiny, normal or cross-repo | lines | findings that held`. Never put a log in
-  the changed repo. Without the notes repo, give the line in your report.
+  the changed repo, except for agent-workflow, whose own lines go into its `review_log.md`. That repo is public, so no
+  other repo's lines go there. Without the notes repo, give the line in your report.
   A tiny fix has `not reviewed` as its findings. When a bug turns up after merge, add
   `date | repo | escaped: <bug> | <what missed it>`. When the user corrects or redoes your work, add
   `date | repo | friction: <what>`.

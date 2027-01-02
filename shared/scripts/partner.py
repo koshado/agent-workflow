@@ -19,7 +19,8 @@ NOT_DONE = "coder, not done"
 VERDICTS = ("I agree", "I do not agree yet")
 MODELS = {"claude": "opus", "gemini": "gemini-4-neon"}
 EFFORTS = {"claude": {"coder": "high", "reviewer": "medium"}, "gemini": {"coder": "medium", "reviewer": "high"}}
-NO_GUARD = {"env": {"CLAUDE_CODE_PLUGIN_DIRS": ""}}
+CLAUDE_TURN = {"env": {"CLAUDE_CODE_PLUGIN_DIRS": "", "CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1", "BASH_MAX_TIMEOUT_MS": "1500000"}}
+NO_PUSH = ("feat/", "fix/", "docs/", "chore/", "refactor/", "test/", "perf/", "build/", "ci/", "style/", "revert/")
 BLOCKED = "Blocked, so not run:"
 
 
@@ -39,6 +40,11 @@ def tried(folder, *args):
     return None if done.returncode else done.stdout.strip()
 
 
+def backup(work):
+    """The remote branch that keeps a cloud set's work until the merge."""
+    return "feat/%s-unfinished" % work.name
+
+
 def last_line(text):
     return text.splitlines()[-1].strip(" *.`")
 
@@ -49,13 +55,13 @@ def other(name):
 
 def ask(name, work, prompt, model, effort, conversation, allow):
     """Give one prompt to a fresh or continued agent in its own clone. Return its text, conversation and that
-    conversation's cost so far. `allow` names the commands that Gemini may run without asking. Actions that Gemini was
+    conversation's cost so far. `allow` names the commands that Gemini may run without asking. Actions that the agent was
     refused stand in the text's first line."""
     program = shutil.which("claude") if name == "claude" else agy()
     if not program:
         raise Failed("%s is not installed" % name)
     if name == "claude":
-        args = [program, "--model", model, "--effort", effort, "--settings", json.dumps(NO_GUARD),
+        args = [program, "--model", model, "--effort", effort, "--settings", json.dumps(CLAUDE_TURN),
                 "--permission-mode", "auto", "--add-dir", str(work), "--output-format", "json"]
         args += ["--resume", conversation] if conversation else []
     else:
@@ -68,11 +74,13 @@ def ask(name, work, prompt, model, effort, conversation, allow):
         answer = json.loads(done.stdout)
     except ValueError:
         raise Failed("%s gave no answer: %s" % (name, (done.stdout + done.stderr)[-400:]))
-    text = (answer.get("result") or answer.get("response") or "").strip()
+    parts = (answer.get("earlier_results") or []) + [answer.get("result") or answer.get("response") or ""]
+    text = "\n\n".join(parts).strip()
     if done.returncode or answer.get("is_error") or answer.get("status", "SUCCESS") != "SUCCESS" or not text:
         raise Failed("%s failed: %s" % (name, (text or done.stderr)[-400:]))
-    if answer.get("denied_actions"):
-        text = "%s %s\n\n%s" % (BLOCKED, json.dumps(answer["denied_actions"]), text)
+    denied = answer.get("denied_actions") or answer.get("permission_denials")
+    if denied:
+        text = "%s %s\n\n%s" % (BLOCKED, json.dumps(denied)[:600], text)
     return text, answer.get("session_id") or answer.get("conversation_id"), answer.get("total_cost_usd") or 0
 
 
@@ -111,6 +119,8 @@ class Set:
         for attempt in (1, 2):
             talk = s["talks"].get(name) if attempt == 1 else None
             note = " The uncommitted changes in your clone are your own, from a turn that was cut off: check them, then finish or remove them."
+            if role == "reviewer":
+                note = " The uncommitted changes in your clone come from your own earlier checks and are not part of the change."
             try:
                 text, s["talks"][name], cost = ask(name, self.work, prompt + (note if self.leftovers(name) else ""), s["models"][name], EFFORTS[name][role], talk, allow)
                 break
@@ -185,7 +195,10 @@ class Set:
             found = tried(clone, "ls-remote", "origin", "refs/heads/" + name)
             if found == "":
                 continue
-            held = found and tried(clone, "merge-base", "--is-ancestor", found.split()[0], merged) is not None
+            if found is None:
+                print("%s could not be checked and may still be on the remote." % name)
+                continue
+            held = tried(clone, "merge-base", "--is-ancestor", found.split()[0], merged) is not None
             if not held or tried(clone, "push", "-q", "origin", "--delete", "refs/heads/" + name) is None:
                 print("%s is still on the remote: %s." % (name, "its work is merged, so the user can delete it on GitHub" if held else "it may hold work that is not merged"))
 
@@ -210,7 +223,7 @@ class Set:
         self.state["commit"] = git(clone, "rev-parse", "HEAD")
         self.save()
         if in_cloud():
-            self.save_online(["HEAD:refs/heads/feat/%s-unfinished" % self.work.name])
+            self.save_online(["HEAD:refs/heads/" + backup(self.work)])
 
     def review(self):
         clone = self.work / other(self.state["first"])
@@ -227,17 +240,17 @@ class Set:
         return bool(turns) and turns[-1]["role"] == "reviewer" and last_line(turns[-1]["text"]) == VERDICTS[0]
 
     def go(self):
-        """Run the set. If it stops in a cloud session, push the coder's branch, because the container can vanish."""
+        """Run the set. If it stops in a cloud session, push the coder's work that no remote branch holds yet, because the
+        container can vanish."""
         try:
             self.run()
         except Failed:
             clone = self.work / self.state["first"]
-            base = self.state["base"]
-            refs = [b for b in git(clone, "for-each-ref", "--format=%(refname:short)", "refs/heads").split() if b != base]
-            if git(clone, "rev-parse", "--abbrev-ref", "HEAD") in (base, "HEAD") and not git(clone, "branch", "-r", "--contains", "HEAD"):
-                refs.append("HEAD:refs/heads/feat/%s-unfinished" % self.work.name)
-            if in_cloud():
-                self.save_online(refs)
+            branches = git(clone, "for-each-ref", "--format=%(refname:short)", "refs/heads").split()
+            refs = ["HEAD:refs/heads/" + backup(self.work)] + [b for b in branches if b != self.state["base"]]
+            for ref in refs if in_cloud() else ():
+                if not git(clone, "branch", "-r", "--contains", ref.split(":")[0]):
+                    self.save_online([ref])
             raise
 
     def run(self):
@@ -298,6 +311,10 @@ def start(args):
     url, name, email = (git(args.repo, "config", key) for key in ("remote.origin.url", "user.name", "user.email"))
     if email == "noreply@anthropic.com":
         raise Failed("Set the user's commit name and email in %s first." % args.repo)
+    if args.base.startswith(NO_PUSH):
+        raise Failed("The agents may not push to a branch like %s, so the set could not finish. Start from a base such as main or dev_stable." % args.base)
+    if in_cloud() and tried(args.repo, "ls-remote", url, "refs/heads/" + backup(work)):
+        raise Failed("The remote still has %s from an earlier set. Give <work> another name." % backup(work))
     task = Path(args.task).read_text(encoding="utf-8").strip()
     for who in MODELS:
         git(args.repo, "clone", "-q", "-b", args.base, url, str(work / who))

@@ -250,7 +250,7 @@ class PartnerTests(unittest.TestCase):
         self.assertEqual(one.state["claude_usd"], 5)
 
     def test_a_stop_in_the_cloud_saves_the_coders_branch_on_the_remote(self):
-        for cloud, heads in (("true", ["feat/set-unfinished", "feat/x", "main"]), ("false", ["main"])):
+        for cloud, heads in (("true", ["feat/set-unfinished", "main"]), ("false", ["main"])):
             with self.subTest(cloud=cloud), mock.patch.dict(os.environ, CLAUDE_CODE_REMOTE=cloud):
                 self.setUp()
                 self.assertRaises(SystemExit, self.run_set, "claude", reviews=["Looks fine."])
@@ -341,6 +341,76 @@ class PartnerTests(unittest.TestCase):
             self.assertRaises(SystemExit, self.go)
             self.go()
         self.assertEqual(self.heads(), ["main", "shared"])
+
+    def test_a_stop_in_the_cloud_also_saves_work_that_only_another_branch_holds(self):
+        with mock.patch.dict(os.environ, CLAUDE_CODE_REMOTE="true"):
+            self.assertRaises(SystemExit, self.run_set, "claude", reviews=["CRASH"] * 4)
+            clone = str(self.box / "set/claude")
+            sh("git", "-C", clone, "switch", "-q", "-c", "feat/other")
+            sh("git", "-C", clone, "commit", "-q", "--allow-empty", "-m", "other")
+            sh("git", "-C", clone, "switch", "-q", "--detach", "HEAD~1")
+            self.assertRaises(SystemExit, self.go)
+        self.assertEqual(self.heads(), ["feat/other", "feat/set-unfinished", "main"])
+
+    def test_a_cloud_set_refuses_a_name_whose_backup_is_still_on_the_remote(self):
+        sh("git", "-C", str(self.repo), "push", "-q", "origin", "HEAD:refs/heads/feat/set-unfinished")
+        with mock.patch.dict(os.environ, CLAUDE_CODE_REMOTE="true"):
+            with self.assertRaises(SystemExit) as stop:
+                self.run_set("claude", reviews=["I agree"])
+        self.assertIn("another name", str(stop.exception))
+        self.assertFalse((self.box / "set").exists())
+
+    def test_a_remote_that_does_not_answer_is_not_called_unmerged_work(self):
+        self.run_set("claude", reviews=["I agree"])
+        one = Set(self.box / "set")
+        one.state["online"] = ["feat/set-unfinished"]
+        sh("git", "-C", str(self.box / "set/claude"), "remote", "set-url", "origin", str(self.box / "gone"))
+        with mock.patch("builtins.print") as shown:
+            one.clean_online("HEAD")
+        self.assertIn("could not be checked", shown.call_args.args[0])
+
+    def test_a_feature_branch_as_base_is_refused_before_any_turn(self):
+        (self.box / "plan.json").write_text("{}")
+        for base in ("feat/x", "fix/x"):
+            args = ["partner.py", "start", str(self.box / "set"), "--repo", str(self.repo), "--base", base, "--task", str(self.box / "task.md"), "--first", "claude"]
+            with self.subTest(base=base), mock.patch.object(sys, "argv", args), self.assertRaises(SystemExit) as stop:
+                main()
+            self.assertIn("may not push", str(stop.exception))
+        self.assertFalse((self.box / "set").exists())
+
+    def test_claudes_earlier_answers_and_refused_commands_are_kept(self):
+        self.change_agents('"total_cost_usd": None}', '"total_cost_usd": None, "earlier_results": ["A fault."], "permission_denials": [{"tool_name": "Bash", "tool_input": {"command": "pytest" + "x" * 2000}}]}')
+        self.run_set("gemini", "--fast", reviews=["Bad.\nI do not agree yet"])
+        review = json.loads((self.box / "set/state.json").read_text())["turns"][1]["text"]
+        self.assertTrue(review.startswith("Blocked, so not run:"))
+        self.assertIn("pytest", review.splitlines()[0])
+        self.assertLess(len(review), 1000)
+        self.assertIn("A fault.\n\nBad.\nI do not agree yet", review)
+
+    def test_claude_runs_nothing_in_the_background(self):
+        self.run_set("claude", reviews=["I agree"])
+        self.assertIn('"CLAUDE_CODE_DISABLE_BACKGROUND_TASKS": "1"', (self.box / "flags").read_text().splitlines()[0])
+
+    def test_a_reviewer_is_not_told_to_finish_what_its_tests_left(self):
+        self.record_prompts()
+        self.change_agents('if text == "CRASH"', 'if "as the reviewer" in prompt: Path("left.txt").write_text("x")\nif text == "CRASH"')
+        self.run_set("claude", reviews=["No.\nI do not agree yet", "I agree"])
+        self.assertFalse(any("are your own" in p for p in self.prompts()))
+        self.assertEqual(["not part of the change" in p for p in self.prompts()], [False, False, False, True, False])
+
+    def test_a_turn_that_takes_too_long_may_stop_its_own_commands_first(self):
+        slow = """#!/usr/bin/env python3
+import pathlib, signal, subprocess, sys, time
+child = subprocess.Popen(["sleep", "60"], start_new_session=True)
+def stop(*_):
+    child.kill(); child.wait(); pathlib.Path("stopped").write_text(""); sys.exit(1)
+signal.signal(signal.SIGTERM, stop)
+time.sleep(60)
+"""
+        (self.box / "claude").write_text(slow)
+        with mock.patch.object(partner, "TURN_LIMIT_S", -58):
+            self.assertRaises(SystemExit, self.run_set, "claude")
+        self.assertTrue((self.box / "set/claude/stopped").exists())
 
     def test_an_existing_change_goes_straight_to_the_reviewer(self):
         self.run_set("claude", "--existing", "HEAD..HEAD", reviews=["I agree"])

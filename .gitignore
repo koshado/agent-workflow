@@ -1,6 +1,5 @@
 __pycache__/
 *.pyc
-review_log.md
 shared/skills/research/fields/
 claude/mods/usage-guard/tsconfig.json
 claude/settings.private.json

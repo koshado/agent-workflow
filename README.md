@@ -15,7 +15,7 @@ What it adds to a plain install:
 
 **Agents:** when the user points you to this repo, first run `python3 shared/scripts/check_setup.py`. It changes nothing and
 says whether this machine is set up. `SETUP.md` repairs what it finds.
-Then read `TODO.md`: it holds an open test for the PC.
+Then read `TODO.md`: it holds open checks for the PC and the laptops, and a test for the PC.
 
 **To use it,** clone it, then change what is about me: the first paragraph of `CLAUDE.md` and `agy/GEMINI.md`, and the author
 in `claude/cloud/CLAUDE.md`. The rules expect one private notes repo per workspace at `<ws>/src/md_files`, with open work in
@@ -137,8 +137,8 @@ attribution in commits, and asks (`force_ask`) on `git push -u`, `ssh`, `sshpass
 - Otherwise these rules are frozen. Change them only when real work shows a problem: a bug in `review_log.md`, the same
   friction twice, or a tool update that breaks something. Fix it with a test, hook, deny rule or script check where one can
   catch it, and with a sentence only where none can. Remove a rule that no longer changes what Claude does.
-- `review_log.md` in the private notes repo holds one line per change and one per bug found after merge, for every repo. No
-  project holds a log.
+- `review_log.md` in the private notes repo holds one line per change and one per bug found after merge, for every other repo.
+  This repo's own lines are in `review_log.md` here. It is public, so other repos' lines never go there. No project holds a log.
 - `shared/skills/research/fields/` (local, not in git) holds the field guides that `research` reads, because they can contain
   unpublished results.
 - `research` and `research-auto` start only when you type `/research` or `/research-auto`.

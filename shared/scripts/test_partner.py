@@ -294,6 +294,12 @@ class PartnerTests(unittest.TestCase):
         self.assertEqual(self.calls(), ["claude", "agy", "agy"])
         self.assertEqual([t["role"] for t in json.loads((self.box / "set/state.json").read_text())["turns"]], ["coder"])
 
+    def test_an_unchecked_agreement_is_not_merged_after_an_interruption(self):
+        self.change_agents('"total_cost_usd": None}', '"total_cost_usd": None, **({"denied_actions": ["pytest"]} if me == "agy" and "You agreed before" not in prompt else {})}')
+        self.assertRaises(SystemExit, self.run_set, "claude", reviews=["I agree", "CRASH", "CRASH", "No.\nI do not agree yet"])
+        self.assertFalse(Set(self.box / "set").agreed())
+        self.assertEqual([t["role"] for t in Set(self.box / "set").state["turns"]], ["coder"])
+
     def test_a_try_after_a_cut_off_one_hears_that_the_changes_are_its_own(self):
         self.record_prompts()
         self.change_agents('if text == "CRASH"', 'if not (box / "cut").exists():\n    (box / "cut").write_text(""); Path("half.txt").write_text("x"); text = "CRASH"\nelse:\n    Path("half.txt").unlink(missing_ok=True)\nif text == "CRASH"')

@@ -49,6 +49,11 @@ def last_line(text):
     return text.splitlines()[-1].strip(" *.`")
 
 
+def unchecked(review):
+    """Whether a reviewer agreed although some of its commands were refused."""
+    return review.startswith(BLOCKED) and last_line(review) == VERDICTS[0]
+
+
 def other(name):
     return "gemini" if name == "claude" else "claude"
 
@@ -229,7 +234,19 @@ class Set:
         clone = self.work / other(self.state["first"])
         git(clone, "fetch", "-q", str(self.work / self.state["first"]), "HEAD")
         git(clone, "checkout", "-q", "-f", "--detach", "FETCH_HEAD")
-        text = self.add("reviewer", "The coder's last commit is checked out, and the base is `origin/%s`. Take your turn as the reviewer." % self.state["base"])
+        job = "The coder's last commit is checked out, and the base is `origin/%s`. Take your turn as the reviewer." % self.state["base"]
+        text = self.add("reviewer", job)
+        if unchecked(text):
+            refused = text.splitlines()[0]
+            self.state["turns"].pop()
+            self.save()
+            text = self.add("reviewer", job + " You agreed before, but some commands were refused. %s Check the change without them, and agree only if that is enough." % refused)
+            if unchecked(text):
+                self.state["turns"].pop()
+                self.save()
+                raise Failed("The reviewer agreed twice although checks were refused. %s\nRun them yourself, then `go %s` with `--say` and the results." % (text.splitlines()[0], self.work))
+            self.state["turns"][-1]["text"] = "%s\n\n%s" % (refused, text)
+            self.save()
         if last_line(text) not in VERDICTS:
             self.state["turns"].pop()
             self.save()

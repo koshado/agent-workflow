@@ -16,8 +16,8 @@ You only start the script and report. Don't code, review, or add your own view o
    `--first gemini` lets Gemini code. The script sets the efforts: Claude codes on High and reviews on Medium, Gemini codes on Medium and
    reviews on High. These are provisional until the test in `<agent-md>/TODO.md` is done. `--existing <from>..<to>` reviews a change that is already on the base. If the set stops because it
    needs the user, ask them and pass their words on with `go <work> --say "<words>"`. In a cloud session, the
-   script pushes the coder's work after each of its turns and whenever a set stops, and deletes those remote branches after the merge. If you
-   finish a set alone, delete them yourself. Give the user `log.md` as a file then, because the container can vanish. If a
+   script pushes the coder's work after each of its turns and whenever a set stops, and tries to delete those remote branches after the merge. GitHub access
+   in cloud sessions refuses that, so give the user the names it prints, also when you finish a set alone. Give the user `log.md` as a file then, because the container can vanish. If a
    stop has no clear reason, run `go` once more.
 3. Give the user the result and the log. Without agreement after 4 rounds, show both views and let the user decide. If Gemini is
    out of quota before the start, or not signed in, say so and work alone. If it runs out during a set and resets within an hour, wait and

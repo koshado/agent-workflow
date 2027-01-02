@@ -176,7 +176,7 @@ class Set:
             if new:
                 self.state["online"] = sorted({name, *self.state.get("online", [])})
                 self.save()
-            print("Pushed %s.%s" % (name, " The script deletes it from the remote after the merge." if name in self.state.get("online", []) else ""), flush=True)
+            print("Pushed %s." % name, flush=True)
 
     def clean_online(self, merged):
         """Delete the remote branches that `save_online` made, if the merged commit holds all their work."""
@@ -187,7 +187,7 @@ class Set:
                 continue
             held = found and tried(clone, "merge-base", "--is-ancestor", found.split()[0], merged) is not None
             if not held or tried(clone, "push", "-q", "origin", "--delete", "refs/heads/" + name) is None:
-                print("%s is still on the remote: %s." % (name, "it could not be deleted" if held else "it may hold work that is not merged"))
+                print("%s is still on the remote: %s." % (name, "its work is merged, so the user can delete it on GitHub" if held else "it may hold work that is not merged"))
 
     def code(self):
         clone = self.work / self.state["first"]

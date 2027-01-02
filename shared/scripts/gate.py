@@ -53,9 +53,10 @@ def run_step(repo, step):
     }
 
 
-def git(repo, *args):
-    """Return git's output; raise OSError when it fails."""
-    done = subprocess.run(["git", "-C", str(repo)] + list(args), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+def git(repo, *args, **env):
+    """Return git's output, run with `env` added to the environment; raise OSError when it fails."""
+    command = ["git", "-C", str(repo)] + list(args)
+    done = subprocess.run(command, stdout=subprocess.PIPE, stderr=subprocess.PIPE, env=dict(os.environ, **env))
     if done.returncode:
         raise OSError("git %s: %s" % (args[0], done.stderr.decode("utf-8", "replace").strip()))
     return done.stdout.decode("utf-8", "surrogateescape")
@@ -80,10 +81,13 @@ def find_private_words(repo, words):
     if git(top, "rev-parse", "--is-shallow-repository").strip() != "false":
         raise OSError("the clone is shallow, so older commits can't be checked")
     hits = []
-    with tempfile.TemporaryDirectory() as staged:
-        git(top, "checkout-index", "--all", "--ignore-skip-worktree-bits", "--prefix=%s/" % staged)
+    tree = git(top, "write-tree").strip()
+    with tempfile.TemporaryDirectory() as folder:
+        staged, index = Path(folder) / "files", str(Path(folder) / "index")
+        git(top, "read-tree", tree, GIT_INDEX_FILE=index)
+        git(top, "checkout-index", "--all", "--prefix=%s/" % staged, GIT_INDEX_FILE=index)
         for name in filter(None, git(top, "ls-files", "-z").split("\0")):
-            found = find_in_file(Path(staged), name, pattern) + find_in_file(top, name, pattern)
+            found = find_in_file(staged, name, pattern) + find_in_file(top, name, pattern)
             hits += sorted(set(found), key=found.index)
     for commit in git(top, "log", "--format=%h %an %ae %cn %ce %B%x00").split("\0"):
         if pattern.search(commit):

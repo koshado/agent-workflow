@@ -13,7 +13,8 @@ You only start the script and report. Don't code, review, or add your own view o
    ```
    python3 <agent-md>/shared/scripts/partner.py start <scratchpad>/<topic> --repo <checkout> --base <branch> --task <file> --first claude
    ```
-   `--first gemini` lets Gemini code. `--existing <from>..<to>` reviews a change that is already on the base. If the set stops because it
+   `--first gemini` lets Gemini code. The script sets the efforts: Claude codes on High and reviews on Medium, Gemini codes on Medium and
+   reviews on High. These are provisional until the test in `<agent-md>/TODO.md` is done. `--existing <from>..<to>` reviews a change that is already on the base. If the set stops because it
    needs the user, ask them and pass their words on with `go <work> --say "<words>"`. In a cloud session, the
    script pushes the coder's branch whenever a set stops. Give the user `log.md` as a file then, because the container can vanish. If a
    stop has no clear reason, run `go` once more.

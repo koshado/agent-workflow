@@ -17,7 +17,8 @@ TURN_LIMIT_S = 1800
 MAX_ROUNDS = 4
 NOT_DONE = "coder, not done"
 VERDICTS = ("I agree", "I do not agree yet")
-MODELS = {"claude": "opus", "gemini": "gemini-4-neon-high"}
+MODELS = {"claude": "opus", "gemini": "gemini-4-neon"}
+EFFORTS = {"claude": {"coder": "high", "reviewer": "medium"}, "gemini": {"coder": "medium", "reviewer": "high"}}
 NO_GUARD = {"env": {"CLAUDE_CODE_PLUGIN_DIRS": ""}}
 
 
@@ -36,14 +37,14 @@ def other(name):
     return "gemini" if name == "claude" else "claude"
 
 
-def ask(name, work, prompt, model, conversation, allow):
+def ask(name, work, prompt, model, effort, conversation, allow):
     """Give one prompt to a fresh or continued agent in its own clone. Return its text, conversation and that
     conversation's cost so far. `allow` names the commands that Gemini may run without asking."""
     program = shutil.which("claude") if name == "claude" else agy()
     if not program:
         raise Failed("%s is not installed" % name)
     if name == "claude":
-        args = [program, "--model", model, "--effort", "high", "--settings", json.dumps(NO_GUARD),
+        args = [program, "--model", model, "--effort", effort, "--settings", json.dumps(NO_GUARD),
                 "--permission-mode", "auto", "--add-dir", str(work), "--output-format", "json"]
         args += ["--resume", conversation] if conversation else []
     else:
@@ -93,7 +94,7 @@ class Set:
         for attempt in (1, 2):
             talk = s["talks"].get(name) if attempt == 1 else None
             try:
-                text, s["talks"][name], cost = ask(name, self.work, prompt, s["models"][name], talk, allow)
+                text, s["talks"][name], cost = ask(name, self.work, prompt, s["models"][name], EFFORTS[name][role], talk, allow)
                 break
             except Failed as reason:
                 print("%s, try %d: %s" % (name, attempt, reason), flush=True)
@@ -251,12 +252,13 @@ def start(args):
         git(args.repo, "clone", "-q", "-b", args.base, url, str(work / who))
         git(work / who, "config", "user.name", name)
         git(work / who, "config", "user.email", email)
+    gemini = args.gemini_model or "%s-%s" % (MODELS["gemini"], EFFORTS["gemini"]["coder" if args.first == "gemini" else "reviewer"])
     turns = []
     if args.existing:
         git(work / args.first, "rev-parse", *args.existing.split(".."))
         turns = [{"round": 1, "name": args.first, "role": "coder", "text": "The change exists already: `git diff %s`." % args.existing}]
     state = {"task": task, "first": args.first, "base": args.base, "fast": args.fast, "turns": turns, "talks": {}, "seconds": 0,
-             "claude_usd": 0, "models": {"claude": args.claude_model, "gemini": args.gemini_model}}
+             "claude_usd": 0, "models": {"claude": args.claude_model, "gemini": gemini}}
     (work / "state.json").write_text(json.dumps(state), encoding="utf-8")
     one = Set(work)
     one.save()
@@ -275,7 +277,7 @@ def main():
     new.add_argument("--fast", action="store_true", help="stop after code, review and fix")
     new.add_argument("--existing", help="commit range on the base that only needs a review, such as a1b2..c3d4")
     new.add_argument("--claude-model", default=MODELS["claude"])
-    new.add_argument("--gemini-model", default=MODELS["gemini"])
+    new.add_argument("--gemini-model", help="replaces the model and its effort, such as gemini-4-neon-high")
     more = parts.add_parser("go", help="continue a set that stopped")
     more.add_argument("work")
     more.add_argument("--say", help="the user's answer or decision, in their own words")

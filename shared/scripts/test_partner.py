@@ -48,6 +48,7 @@ elif plan.get("merge", True):
     git("add", "-A"); git("commit", "--allow-empty", "-m", "docs: log"); git("push", "origin", "HEAD:main")
 (box / "plan.json").write_text(json.dumps(plan))
 with open(box / "calls", "a") as f: f.write(me + "\\n")
+with open(box / "flags", "a") as f: f.write(" ".join([me, *sys.argv[1:sys.argv.index("-p")]]) + "\\n")
 if text == "CRASH": sys.exit(1)
 print(json.dumps({"result" if me == "claude" else "response": text, "session_id": me, "total_cost_usd": None}))
 """
@@ -98,6 +99,18 @@ class PartnerTests(unittest.TestCase):
                 log = sh("git", "-C", str(self.box / "origin"), "show", "main:partner_log/%s" % self.log_name())
                 self.assertIn("A fault.", log)
                 self.assertIn("## 2. %s, coder" % first.title(), log)
+
+    def test_each_agent_gets_the_effort_of_its_role(self):
+        for first, claude, gemini in (("claude", "high", "high"), ("gemini", "medium", "medium")):
+            with self.subTest(first=first):
+                self.setUp()
+                self.run_set(first, reviews=["Good.\nI agree"])
+                for line in (self.box / "flags").read_text().splitlines():
+                    self.assertIn("--effort %s " % claude if line.startswith("claude") else "--model gemini-4-neon-%s " % gemini, line)
+
+    def test_a_given_gemini_model_replaces_the_usual_one(self):
+        self.run_set("claude", "--gemini-model", "other", reviews=["Good.\nI agree"])
+        self.assertIn("--model other ", (self.box / "flags").read_text())
 
     def log_name(self):
         return sh("git", "-C", str(self.box / "origin"), "ls-tree", "--name-only", "main:partner_log").split()[0]

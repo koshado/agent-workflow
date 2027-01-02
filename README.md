@@ -15,6 +15,7 @@ What it adds to a plain install:
 
 **Agents:** when the user points you to this repo, first run `python3 shared/scripts/check_setup.py`. It changes nothing and
 says whether this machine is set up. `SETUP.md` repairs what it finds.
+Then read `TODO.md`: it holds an open test for the PC.
 
 **To use it,** clone it, then change what is about me: the first paragraph of `CLAUDE.md` and `agy/GEMINI.md`, and the author
 in `claude/cloud/CLAUDE.md`. The rules expect one private notes repo per workspace at `<ws>/src/md_files`, with open work in

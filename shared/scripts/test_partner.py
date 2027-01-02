@@ -275,8 +275,8 @@ class PartnerTests(unittest.TestCase):
         return sh("git", "-C", str(self.box / "origin"), "for-each-ref", "--format=%(refname:short)").split()
 
     def test_refused_actions_reach_the_log_and_the_final_message(self):
-        self.change_agents('"total_cost_usd": None}', '"total_cost_usd": None, **({"denied_actions": [{"action": "run_command"}]} if me == "agy" else {})}')
-        (self.box / "plan.json").write_text(json.dumps({"reviews": ["Good.\nI agree"]}))
+        self.change_agents('"total_cost_usd": None}', '"total_cost_usd": None, **({"denied_actions": [{"action": "run_command"}]} if me == "agy" and "You agreed before" not in prompt else {})}')
+        (self.box / "plan.json").write_text(json.dumps({"reviews": ["Good.\nI agree"] * 2}))
         args = ["partner.py", "start", str(self.box / "set"), "--repo", str(self.repo), "--base", "main", "--task", str(self.box / "task.md"), "--first", "claude"]
         with mock.patch.object(sys, "argv", args), mock.patch("builtins.print") as shown:
             main()
@@ -285,6 +285,14 @@ class PartnerTests(unittest.TestCase):
         merged = [line for line in lines if line.startswith("Merged into main")]
         self.assertIn('Round 1, Gemini, reviewer. Blocked, so not run: [{"action": "run_command"}]', merged[0])
         self.assertIn("Blocked, so not run", (self.box / "set/log.md").read_text())
+
+    def test_a_reviewer_that_agrees_twice_without_its_checks_stops_the_set(self):
+        self.change_agents('"total_cost_usd": None}', '"total_cost_usd": None, **({"denied_actions": ["pytest"]} if me == "agy" else {})}')
+        with self.assertRaises(SystemExit) as stop:
+            self.run_set("claude", reviews=["I agree"] * 2)
+        self.assertIn("pytest", str(stop.exception))
+        self.assertEqual(self.calls(), ["claude", "agy", "agy"])
+        self.assertEqual([t["role"] for t in json.loads((self.box / "set/state.json").read_text())["turns"]], ["coder"])
 
     def test_a_try_after_a_cut_off_one_hears_that_the_changes_are_its_own(self):
         self.record_prompts()

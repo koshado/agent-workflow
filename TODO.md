@@ -25,8 +25,8 @@ when all three computers pass. The user runs the `sudo` commands. So far everyth
 
 # Open: test the two partner pairs on the PC
 
-**For the agent:** tell the user in one line that this test is open. Start it only when they ask, and say the cost first. Delete this file and its links when
-the test is concluded.
+**For the agent:** tell the user in one line that this test is open. Start it only when they ask, and say the cost first. Delete this part when
+the test is concluded, and the file with its links when nothing else is left in it.
 
 ## What to find out
 Which pair leaves the fewest faults at the end, for each kind of work and each difficulty:

@@ -15,6 +15,7 @@ INSTALLER = "https://antigravity.google/cli/install.sh"
 SCREEN = "agy-login"
 READ_COMMANDS = ("git diff", "git log", "git show", "git status", "ls")
 RUN_LIMIT_S = 1800
+STOP_LIMIT_S = 15
 KINDS = {"review": ("plan", "gemini-4-neon-high")}
 
 
@@ -33,16 +34,27 @@ def agy():
 
 
 def call(*args, **options):
-    """Run a command and return it with its output as text. `env` adds to the environment."""
+    """Run a command and return it with its output as text. `env` adds to the environment. A command that takes too long
+    gets time to stop what it started itself."""
     env = dict(os.environ, **options.pop("env", {}))
     if in_cloud():
         env["AGY_CLI_FORCE_FILE_TOKEN_STORAGE"] = "1"  # a container has no keyring
-    options.setdefault("stdin", subprocess.DEVNULL)
-    options.setdefault("timeout", 300)
-    try:
-        return subprocess.run(list(args), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", errors="surrogateescape", **options)
-    except subprocess.TimeoutExpired:
-        raise Failed("%s did not stop within %d seconds." % (args[0], options["timeout"]))
+    given, limit = options.pop("input", None), options.pop("timeout", 300)
+    options.setdefault("stdin", subprocess.DEVNULL if given is None else subprocess.PIPE)
+    with subprocess.Popen(list(args), env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, encoding="utf-8", errors="surrogateescape", **options) as running:
+        try:
+            out, err = running.communicate(given, timeout=limit)
+        except subprocess.TimeoutExpired:
+            running.terminate()
+            try:
+                running.wait(STOP_LIMIT_S)
+            except subprocess.TimeoutExpired:
+                running.kill()
+            raise Failed("%s did not stop within %d seconds." % (args[0], limit))
+        except BaseException:
+            running.kill()
+            raise
+    return subprocess.CompletedProcess(args, running.returncode, out, err)
 
 
 def tracked_state():
@@ -62,7 +74,7 @@ def setup():
         return
     if not agy():
         script = call("curl", "-fsSL", INSTALLER)
-        done = call("bash", "-s", input=script.stdout, stdin=None) if script.returncode == 0 else script
+        done = call("bash", "-s", input=script.stdout) if script.returncode == 0 else script
         if done.returncode or not agy():
             raise Failed("agy could not be installed. SETUP.md, case E, names the sites to allow.\n" + (done.stdout + done.stderr)[-600:])
     config = Path.home() / ".gemini/config"

@@ -388,12 +388,12 @@ class PartnerTests(unittest.TestCase):
 
     def test_claudes_earlier_answers_and_refused_commands_are_kept(self):
         self.change_agents('"total_cost_usd": None}', '"total_cost_usd": None, "earlier_results": ["A fault."], "permission_denials": [{"tool_name": "Bash", "tool_input": {"command": "pytest" + "x" * 2000}}]}')
-        self.run_set("gemini", reviews=["Good.\nI agree"])
+        self.run_set("gemini", "--fast", reviews=["Bad.\nI do not agree yet"])
         review = json.loads((self.box / "set/state.json").read_text())["turns"][1]["text"]
         self.assertTrue(review.startswith("Blocked, so not run:"))
         self.assertIn("pytest", review.splitlines()[0])
         self.assertLess(len(review), 1000)
-        self.assertIn("A fault.\n\nGood.\nI agree", review)
+        self.assertIn("A fault.\n\nBad.\nI do not agree yet", review)
 
     def test_claude_runs_nothing_in_the_background(self):
         self.run_set("claude", reviews=["I agree"])

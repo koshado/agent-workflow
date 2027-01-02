@@ -41,6 +41,7 @@ handover hook are off in your turns on purpose, so ignore a check that calls the
   script does that. Reply with what counts as done, the
   commands you ran with their results, and whether the tests passed the first time.
 - Before `Done`, `git status` must show nothing: commit new files, and remove what your tests left behind.
+  Only the script's own file in `partner_log/` may stay.
 - End each turn with a last line that is only `Done`. If you need the user's decision or OK (`feature` names the cases), or a guard stops
   you before the work is finished, commit what you have, say what is open, and end with `I need the user` instead.
 - Later turns: for each finding, fix it or reject it with proof: a run or a line of code. Commit, and reply with what you did.

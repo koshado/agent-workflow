@@ -166,14 +166,17 @@ class Set:
 
     def save_online(self, refs):
         """Push refs of the coder's clone, and remember the remote branches that this made."""
+        clone = self.work / self.state["first"]
         for ref in refs:
             name = ref.split("refs/heads/")[-1]
-            if tried(self.work / self.state["first"], "push", "-q", "origin", ref) is None:
+            new = tried(clone, "ls-remote", "origin", "refs/heads/" + name) == ""
+            if tried(clone, "push", "-q", "origin", ref) is None:
                 print("Could not push %s." % name, flush=True)
                 continue
-            print("Pushed %s. The script deletes it from the remote after the merge." % name, flush=True)
-            self.state["online"] = sorted({name, *self.state.get("online", [])})
-            self.save()
+            if new:
+                self.state["online"] = sorted({name, *self.state.get("online", [])})
+                self.save()
+            print("Pushed %s.%s" % (name, " The script deletes it from the remote after the merge." if name in self.state.get("online", []) else ""), flush=True)
 
     def clean_online(self, merged):
         """Delete the remote branches that `save_online` made, if the merged commit holds all their work."""

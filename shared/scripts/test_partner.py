@@ -333,6 +333,15 @@ class PartnerTests(unittest.TestCase):
             self.go()
         self.assertEqual(self.heads(), ["feat/set-unfinished", "main"])
 
+    def test_a_remote_branch_that_was_there_before_the_set_is_never_deleted(self):
+        sh("git", "-C", str(self.repo), "push", "-q", "origin", "HEAD:refs/heads/shared")
+        with mock.patch.dict(os.environ, CLAUDE_CODE_REMOTE="true"):
+            self.assertRaises(SystemExit, self.run_set, "claude", reviews=["CRASH", "CRASH", "CRASH", "CRASH", "I agree"])
+            sh("git", "-C", str(self.box / "set/claude"), "branch", "-q", "shared", "origin/shared")
+            self.assertRaises(SystemExit, self.go)
+            self.go()
+        self.assertEqual(self.heads(), ["main", "shared"])
+
     def test_an_existing_change_goes_straight_to_the_reviewer(self):
         self.run_set("claude", "--existing", "HEAD..HEAD", reviews=["I agree"])
         self.assertEqual(self.calls()[0], "agy")

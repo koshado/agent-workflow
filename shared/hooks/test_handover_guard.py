@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 sys.path.insert(0, os.path.dirname(__file__))
 import handover_guard as hg
 
+os.environ.pop("PARTNER_TURN", None)
+
 
 def write_jsonl(records):
     fd, path = tempfile.mkstemp(suffix=".jsonl")

@@ -34,7 +34,8 @@ You only start the script and report. Don't code, review, or add your own view o
 
 ## Both
 If your clone has its own `CLAUDE.md` or `AGENTS.md`, read it first: it may not load by itself. The usage guard and the
-handover hook are off in your turns on purpose, so ignore a check that calls the guard missing.
+handover hook are off in your turns on purpose, so ignore a check that calls the guard missing. Claude can't run anything in the background in
+its turns: a command may take up to 25 minutes, so give a long one a long timeout.
 
 ## Coder
 - First turn: follow `feature`, sections 1 to 3, on a new branch in your clone. Commit, don't push, also in a cloud session: the
@@ -53,7 +54,7 @@ handover hook are off in your turns on purpose, so ignore a check that calls the
 
 ## Reviewer
 This replaces section 4 of `feature`. Judge the commit against the task and the checklist of `diff-reviewer`, and run what you need. Also judge
-what the coder says counts as done. Don't fix the code. Give each finding a severity, a file, a line and a case that goes wrong. End with a last
+what the coder says counts as done. Don't fix the code. If refused commands kept you from checking the change, say which, and don't agree. Give each finding a severity, a file, a line and a case that goes wrong. End with a last
 line that is only `I agree` or `I do not agree yet`. Agreeing to be polite is a fault, and so is a finding you can't prove. What the user said in
 the log is settled.
 

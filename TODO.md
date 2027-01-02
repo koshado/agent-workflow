@@ -1,3 +1,28 @@
+# Open: check the workflow on the PC and the laptops
+
+**For the agent:** tell the user in one line that this is open. On each computer that is not ticked, do these checks in order, write the result below, and delete this part
+when all three computers pass. The user runs the `sudo` commands. So far everything was tested only in a cloud container.
+
+| Computer | Ubuntu | Passed |
+|---|---|---|
+| PC | 26 | no |
+| Laptop | 22.04 | no |
+| Laptop | 20.04 | no |
+
+1. **Setup:** do case C of `SETUP.md`, or case A on a computer without the setup. Then `python3 shared/scripts/gate.py` passes. On Ubuntu 20.04, git 2.25 doesn't know `git init -b`, which
+   the partner tests use, so they may fail there without a fault in the scripts [not tried].
+2. **Gemini's sandbox:** partner mode needs it. Without it, Gemini can't run commands or commit. Ubuntu 24.04 and later can block it, so expect this on the PC.
+   ```
+   unshare --user --map-root-user true
+   ```
+   No output is a pass. With `Operation not permitted`, the user adds the AppArmor profile for `agy` only, as the
+   [sandbox page](https://antigravity.google/docs/sandbox) describes under "Ubuntu AppArmor user namespace restriction". An `agy` update can move the program, and then the profile needs the new path.
+3. **Does `agy` start on Ubuntu 20.04?** Its docs name no oldest version. Claude Code supports 20.04.
+4. **Gemini alone:** do case D of `SETUP.md`.
+5. **Skills:** ask `agy` which skills it has. `feature` must be among them, because `agy plugin list` showed none for our plugin in a container.
+6. **One real set in each order:** use a throwaway repo with a bare `origin`, and a small task with a test. Pass: both sets merge, and no line starts with `WARNING`. Gemini's
+   log must show that it ran the test. Also check that the handover hook stayed quiet in Gemini's turns, which shows that `agy` passes `PARTNER_TURN` on to its hooks.
+
 # Open: test the two partner pairs on the PC
 
 **For the agent:** tell the user in one line that this test is open. Start it only when they ask, and say the cost first. Delete this file and its links when

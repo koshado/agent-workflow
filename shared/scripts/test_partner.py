@@ -296,7 +296,13 @@ class PartnerTests(unittest.TestCase):
 
     def test_an_unchecked_agreement_is_not_merged_after_an_interruption(self):
         self.change_agents('"total_cost_usd": None}', '"total_cost_usd": None, **({"denied_actions": ["pytest"]} if me == "agy" and "You agreed before" not in prompt else {})}')
-        self.assertRaises(SystemExit, self.run_set, "claude", reviews=["I agree", "CRASH", "CRASH", "No.\nI do not agree yet"])
+        ask = partner.ask
+        def interrupted(name, work, prompt, *more):
+            if "You agreed before" in prompt:
+                raise KeyboardInterrupt
+            return ask(name, work, prompt, *more)
+        with mock.patch("partner.ask", interrupted):
+            self.assertRaises(KeyboardInterrupt, self.run_set, "claude", reviews=["I agree"])
         self.assertFalse(Set(self.box / "set").agreed())
         self.assertEqual([t["role"] for t in Set(self.box / "set").state["turns"]], ["coder"])
 
